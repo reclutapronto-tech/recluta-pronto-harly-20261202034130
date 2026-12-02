@@ -162,7 +162,7 @@ jobs:
       prerelease: ${{ needs.prepare.outputs.prerelease }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: ${{ runner.temp }}/digests
           pattern: digest-*
