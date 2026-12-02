@@ -1,0 +1,42 @@
+services:
+  - name: recluta-pronto-harly-scheduler
+    type: worker
+    runtime: docker
+    plan: starter
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    dockerCommand: scheduler
+    autoDeployTrigger: off
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: HARLY_URL
+        sync: false
+      - key: HARLY_INITIAL_ADMIN_EMAIL
+        sync: false
+      - key: BETTER_AUTH_SECRET
+        sync: false
+      - key: AI_ENCRYPTION_KEY
+        sync: false
+      - key: STORAGE_UPLOAD_SECRET
+        sync: false
+      - key: CRON_SECRET
+        sync: false
+      - key: HARLY_SETUP_SECRET
+        sync: false
+      - key: S3_BUCKET
+        sync: false
+      - key: S3_REGION
+        sync: false
+      - key: S3_ACCESS_KEY_ID
+        sync: false
+      - key: S3_SECRET_ACCESS_KEY
+        sync: false
+      - key: S3_ENDPOINT
+        sync: false
+      - key: HARLY_INTERNAL_URL
+        sync: false
+      - key: STORAGE_PROVIDER
+        value: s3
+      - key: DEMO_MODE
+        value: "false"

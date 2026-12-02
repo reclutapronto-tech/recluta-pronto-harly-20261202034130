@@ -1,0 +1,564 @@
+import "server-only";
+
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  inArray,
+  isNull,
+  max,
+  notInArray,
+  sql,
+} from "drizzle-orm";
+
+import { db } from "@harly/db";
+import {
+  aiEvaluations,
+  applications,
+  applicationStageHistory,
+  applicationStatusForStage,
+  candidateReferrals,
+  candidates,
+  effectiveStageKind,
+  jobs,
+  jobStages,
+  type StageKind,
+} from "@harly/db";
+import { getWorkspaceContext } from "@/features/workspaces/context";
+import { jobScopeSql, type WorkspaceSearchActor } from "@/features/search/scope";
+import { resolveSearchActor } from "@/features/search/workspace-search";
+import { candidateAvatarFallbackSrcs } from "@/lib/candidate-avatar";
+import { getWorkspaceGravatarEnabled } from "@/lib/gravatar";
+
+export type PipelineJobOption = {
+  id: string;
+  title: string;
+  status: "draft" | "open" | "closed";
+};
+
+export type PipelineStage = {
+  id: string;
+  name: string;
+  /** What the stage means to the product; the display name is cosmetic. */
+  kind: StageKind;
+  color: string | null;
+  order: number;
+  emailConfig: {
+    candidateUpdatesEnabled: boolean;
+  };
+};
+
+export type PipelineApplication = {
+  id: string;
+  workspaceId: string;
+  jobId: string;
+  jobTitle: string;
+  candidateId: string;
+  currentStageId: string;
+  pipelineOrder: number;
+  candidateFirstName: string;
+  candidateLastName: string;
+  candidateEmail: string;
+  candidateHeadline: string | null;
+  candidateAvatarUrl: string | null;
+  candidateAvatarFallbackSrcs: string[];
+  source: string | null;
+  status: "active" | "hired" | "rejected" | "withdrawn";
+  appliedAt: string;
+  createdAt: string;
+  lastStageMovedAt: string | null;
+  aiScore: number | null;
+  evaluationSource: "ai" | "rules" | null;
+  evaluationEngineVersion: string | null;
+  aiRecommendation: "strong_yes" | "yes" | "maybe" | "no" | null;
+  aiSummary: string | null;
+  aiUsedResume: boolean | null;
+  isFeaturedReferral: boolean;
+};
+
+export type PipelineData =
+  | {
+      kind: "empty";
+      jobs: [];
+    }
+  | {
+      kind: "ready";
+      jobs: PipelineJobOption[];
+      selectedJob: PipelineJobOption;
+      stages: PipelineStage[];
+      applications: PipelineApplication[];
+    };
+
+/**
+ * Whether a job is inside the actor's role scope. Unrestricted actors always
+ * pass without a query; a restricted actor passes only for an in-scope, live job.
+ */
+async function jobInActorScope(actor: WorkspaceSearchActor, jobId: string) {
+  const scope = jobScopeSql(actor);
+  if (!scope) return true;
+  const [row] = await db
+    .select({ id: jobs.id })
+    .from(jobs)
+    .where(
+      and(
+        eq(jobs.workspaceId, actor.workspaceId),
+        eq(jobs.id, jobId),
+        isNull(jobs.deletedAt),
+        scope,
+      ),
+    )
+    .limit(1);
+  return Boolean(row);
+}
+
+async function getDefaultPipelineJobId(actor: WorkspaceSearchActor) {
+  const scope = jobScopeSql(actor);
+  const [openJobWithApplications] = await db
+    .select({ id: jobs.id })
+    .from(jobs)
+    .innerJoin(
+      applications,
+      and(
+        eq(applications.workspaceId, actor.workspaceId),
+        eq(applications.jobId, jobs.id),
+      ),
+    )
+    .where(
+      and(
+        eq(jobs.workspaceId, actor.workspaceId),
+        eq(jobs.status, "open"),
+        isNull(jobs.deletedAt),
+        scope,
+      ),
+    )
+    .orderBy(desc(jobs.createdAt))
+    .limit(1);
+
+  if (openJobWithApplications) {
+    return openJobWithApplications.id;
+  }
+
+  const [latestJob] = await db
+    .select({ id: jobs.id })
+    .from(jobs)
+    .where(
+      and(
+        eq(jobs.workspaceId, actor.workspaceId),
+        isNull(jobs.deletedAt),
+        scope,
+      ),
+    )
+    .orderBy(desc(jobs.createdAt))
+    .limit(1);
+
+  return latestJob?.id ?? null;
+}
+
+export function normalizeStageEmailConfig(value: unknown) {
+  if (
+    typeof value === "object" &&
+    value !== null &&
+    "candidateUpdatesEnabled" in value &&
+    typeof value.candidateUpdatesEnabled === "boolean"
+  ) {
+    return {
+      candidateUpdatesEnabled: value.candidateUpdatesEnabled,
+    };
+  }
+
+  return { candidateUpdatesEnabled: true };
+}
+
+export type NextStage = {
+  id: string;
+  name: string;
+  kind: StageKind;
+  order: number;
+};
+
+/**
+ * The stage immediately after `currentStageId` in a job's ordered pipeline.
+ * Returns null when the application is already in the final stage (or the job
+ * has no stages). Powers the contextual "Move → [next stage]" CTA.
+ */
+export async function getNextStage(
+  jobId: string,
+  currentStageId: string | null,
+): Promise<NextStage | null> {
+  const { organization: workspace } = await getWorkspaceContext();
+  const actor = await resolveSearchActor();
+  if (!(await jobInActorScope(actor, jobId))) return null;
+
+  const rows = await db
+    .select({
+      id: jobStages.id,
+      name: jobStages.name,
+      kind: jobStages.kind,
+      order: jobStages.order,
+    })
+    .from(jobStages)
+    .where(
+      and(
+        eq(jobStages.workspaceId, workspace.id),
+        eq(jobStages.jobId, jobId),
+        isNull(jobStages.archivedAt),
+      ),
+    )
+    .orderBy(asc(jobStages.order));
+
+  const stages = rows.map(({ kind, ...stage }) => ({
+    ...stage,
+    kind: effectiveStageKind({ kind, name: stage.name }),
+  }));
+  if (stages.length === 0) return null;
+
+  // A current stage that is archived is no longer part of the pipeline, so
+  // there is no meaningful "next" step to offer for it.
+  if (currentStageId === null) return stages[0] ?? null;
+  const currentIndex = stages.findIndex((stage) => stage.id === currentStageId);
+  if (currentIndex < 0) return null;
+
+  // Terminal stages are not followed by another actionable stage. A pipeline
+  // may order the default `Rejected` stage after `Hired`, but advancing a hired
+  // candidate into rejected would be semantically wrong.
+  if (applicationStatusForStage(stages[currentIndex]) !== "active") {
+    return null;
+  }
+
+  return stages[currentIndex + 1] ?? null;
+}
+
+export async function getPipelineData(
+  requestedJobId: string | undefined,
+): Promise<PipelineData> {
+  const { organization: workspace } = await getWorkspaceContext();
+  // Restricted roles only see the jobs inside their scope, so the picker, the
+  // default job and the applications below all stay inside it.
+  const actor = await resolveSearchActor();
+  const jobScope = jobScopeSql(actor);
+  const latestStageMove = db
+    .select({
+      applicationId: applicationStageHistory.applicationId,
+      createdAt: max(applicationStageHistory.createdAt).as(
+        "last_stage_moved_at",
+      ),
+    })
+    .from(applicationStageHistory)
+    .where(eq(applicationStageHistory.workspaceId, workspace.id))
+    .groupBy(applicationStageHistory.applicationId)
+    .as("latest_stage_move");
+
+  const jobOptions = await db
+    .select({
+      id: jobs.id,
+      title: jobs.title,
+      status: jobs.status,
+    })
+    .from(jobs)
+    .where(
+      and(eq(jobs.workspaceId, workspace.id), isNull(jobs.deletedAt), jobScope),
+    )
+    .orderBy(desc(jobs.createdAt));
+
+  if (jobOptions.length === 0) {
+    return { kind: "empty", jobs: [] };
+  }
+
+  const requestedJob = requestedJobId
+    ? jobOptions.find((job) => job.id === requestedJobId)
+    : undefined;
+  const defaultJobId =
+    requestedJob?.id ?? (await getDefaultPipelineJobId(actor));
+  const selectedJob =
+    jobOptions.find((job) => job.id === defaultJobId) ?? jobOptions[0];
+
+  const [stages, jobApplications] = await Promise.all([
+    db
+      .select({
+        id: jobStages.id,
+        name: jobStages.name,
+        kind: jobStages.kind,
+        color: jobStages.color,
+        order: jobStages.order,
+        emailConfig: jobStages.emailConfig,
+      })
+      .from(jobStages)
+      .where(
+        and(
+          eq(jobStages.workspaceId, workspace.id),
+          eq(jobStages.jobId, selectedJob.id),
+          isNull(jobStages.archivedAt),
+        ),
+      )
+      .orderBy(asc(jobStages.order)),
+    db
+      .select({
+        id: applications.id,
+        workspaceId: applications.workspaceId,
+        jobId: applications.jobId,
+        jobTitle: jobs.title,
+        candidateId: candidates.id,
+        currentStageId: applications.currentStageId,
+        pipelineOrder: applications.pipelineOrder,
+        candidateFirstName: candidates.firstName,
+        candidateLastName: candidates.lastName,
+        candidateEmail: candidates.email,
+        candidateHeadline: candidates.headline,
+        candidateAvatarUrl: candidates.avatarUrl,
+        candidateGithubUrl: candidates.githubUrl,
+        source: applications.source,
+        status: applications.status,
+        appliedAt: applications.appliedAt,
+        createdAt: applications.createdAt,
+        lastStageMovedAt: latestStageMove.createdAt,
+        aiScore: aiEvaluations.score,
+        evaluationSource: aiEvaluations.source,
+        evaluationEngineVersion: aiEvaluations.engineVersion,
+        aiRecommendation: aiEvaluations.recommendation,
+        aiSummary: aiEvaluations.summary,
+        aiUsedResume: aiEvaluations.usedResume,
+      })
+      .from(applications)
+      .innerJoin(
+        candidates,
+        and(
+          eq(candidates.workspaceId, workspace.id),
+          eq(candidates.id, applications.candidateId),
+        ),
+      )
+      .innerJoin(
+        jobs,
+        and(
+          eq(jobs.workspaceId, workspace.id),
+          eq(jobs.id, applications.jobId),
+          isNull(jobs.deletedAt),
+        ),
+      )
+      .leftJoin(latestStageMove, eq(latestStageMove.applicationId, applications.id))
+      .leftJoin(
+        aiEvaluations,
+        and(
+          eq(aiEvaluations.workspaceId, workspace.id),
+          eq(aiEvaluations.applicationId, applications.id),
+        ),
+      )
+      .where(
+        and(
+          eq(applications.workspaceId, workspace.id),
+          eq(applications.jobId, selectedJob.id),
+        ),
+      )
+      .orderBy(asc(applications.pipelineOrder), desc(applications.appliedAt)),
+  ]);
+
+  const candidateIds = Array.from(new Set(jobApplications.map((a) => a.candidateId)));
+  const featuredReferralRows = candidateIds.length
+    ? await db
+        .select({ candidateId: candidateReferrals.candidateId })
+        .from(candidateReferrals)
+        .where(
+          and(
+            eq(candidateReferrals.workspaceId, workspace.id),
+            eq(candidateReferrals.featured, true),
+            inArray(candidateReferrals.candidateId, candidateIds),
+          ),
+        )
+        .groupBy(candidateReferrals.candidateId)
+    : [];
+  const featuredReferralCandidateIds = new Set(
+    featuredReferralRows.map((row) => row.candidateId),
+  );
+  const gravatarEnabled = await getWorkspaceGravatarEnabled(workspace.id);
+
+  return {
+    kind: "ready",
+    jobs: jobOptions,
+    selectedJob,
+    applications: jobApplications.map(({ candidateGithubUrl, ...application }) => ({
+      ...application,
+      isFeaturedReferral: featuredReferralCandidateIds.has(application.candidateId),
+      evaluationSource:
+        application.evaluationSource === "rules"
+          ? "rules"
+          : application.evaluationSource
+            ? "ai"
+            : null,
+      candidateAvatarFallbackSrcs: candidateAvatarFallbackSrcs(
+        application.candidateEmail,
+        candidateGithubUrl,
+        { gravatarEnabled },
+      ),
+      appliedAt: application.appliedAt.toISOString(),
+      createdAt: application.createdAt.toISOString(),
+      lastStageMovedAt: application.lastStageMovedAt
+        ? new Date(application.lastStageMovedAt).toISOString()
+        : null,
+    })),
+    stages: stages.map(({ kind, ...stage }) => ({
+      ...stage,
+      kind: effectiveStageKind({ kind, name: stage.name }),
+      emailConfig: normalizeStageEmailConfig(stage.emailConfig),
+    })),
+  };
+}
+
+// ── Pipeline summary ────────────────────────────────────────────────────────
+
+export type PipelineSummary = {
+  totalActive: number;
+  stalledCandidates: number;
+  /** Days threshold used for stalled calculation. */
+  stalledDays: number;
+  unscored: number;
+  byRecommendation: {
+    strong_yes: number;
+    yes: number;
+    maybe: number;
+    no: number;
+  };
+};
+
+/**
+ * Return aggregate stats for a job pipeline. Returns null when the job has no
+ * active applications, so the card can be hidden without an extra query.
+ */
+export async function getPipelineSummary(jobId: string): Promise<PipelineSummary | null> {
+  const { organization: workspace } = await getWorkspaceContext();
+  const actor = await resolveSearchActor();
+  if (!(await jobInActorScope(actor, jobId))) return null;
+
+  const STALLED_DAYS = 14;
+
+  const stalledThreshold = new Date(Date.now() - STALLED_DAYS * 24 * 60 * 60 * 1000);
+
+  // Total active applications for this job.
+  const [totalsRow] = await db
+    .select({ total: count() })
+    .from(applications)
+    .innerJoin(
+      jobs,
+      and(
+        eq(jobs.workspaceId, workspace.id),
+        eq(jobs.id, applications.jobId),
+        isNull(jobs.deletedAt),
+      ),
+    )
+    .where(
+      and(
+        eq(applications.workspaceId, workspace.id),
+        eq(applications.jobId, jobId),
+        eq(applications.status, "active"),
+      ),
+    );
+
+  const totalActive = Number(totalsRow?.total ?? 0);
+  if (totalActive === 0) return null;
+
+  // Applications that haven't moved stages in STALLED_DAYS days.
+  const latestStageMove = db
+    .select({
+      applicationId: applicationStageHistory.applicationId,
+      lastMoved: max(applicationStageHistory.createdAt).as("last_moved"),
+    })
+    .from(applicationStageHistory)
+    .where(eq(applicationStageHistory.workspaceId, workspace.id))
+    .groupBy(applicationStageHistory.applicationId)
+    .as("latest_stage_move");
+
+  const [stalledRow] = await db
+    .select({ stalled: count() })
+    .from(applications)
+    .innerJoin(
+      jobs,
+      and(
+        eq(jobs.workspaceId, workspace.id),
+        eq(jobs.id, applications.jobId),
+        isNull(jobs.deletedAt),
+      ),
+    )
+    .leftJoin(latestStageMove, eq(latestStageMove.applicationId, applications.id))
+    .where(
+      and(
+        eq(applications.workspaceId, workspace.id),
+        eq(applications.jobId, jobId),
+        eq(applications.status, "active"),
+        sql`coalesce(${latestStageMove.lastMoved}, ${applications.createdAt}) < ${stalledThreshold.toISOString()}`,
+      ),
+    );
+
+  // Applications without an AI evaluation.
+  const scoredSubquery = db
+    .select({ applicationId: aiEvaluations.applicationId })
+    .from(aiEvaluations)
+    .where(eq(aiEvaluations.workspaceId, workspace.id));
+
+  const [unscoredRow] = await db
+    .select({ unscored: count() })
+    .from(applications)
+    .innerJoin(
+      jobs,
+      and(
+        eq(jobs.workspaceId, workspace.id),
+        eq(jobs.id, applications.jobId),
+        isNull(jobs.deletedAt),
+      ),
+    )
+    .where(
+      and(
+        eq(applications.workspaceId, workspace.id),
+        eq(applications.jobId, jobId),
+        eq(applications.status, "active"),
+        notInArray(applications.id, scoredSubquery),
+      ),
+    );
+
+  // Recommendation breakdown from AI evaluations for this job.
+  const recRows = await db
+    .select({
+      recommendation: aiEvaluations.recommendation,
+      cnt: count(),
+    })
+    .from(aiEvaluations)
+    .innerJoin(
+      applications,
+      and(
+        eq(applications.workspaceId, workspace.id),
+        eq(applications.id, aiEvaluations.applicationId),
+        eq(applications.jobId, jobId),
+        eq(applications.status, "active"),
+      ),
+    )
+    .innerJoin(
+      jobs,
+      and(
+        eq(jobs.workspaceId, workspace.id),
+        eq(jobs.id, applications.jobId),
+        isNull(jobs.deletedAt),
+      ),
+    )
+    .where(eq(aiEvaluations.workspaceId, workspace.id))
+    .groupBy(aiEvaluations.recommendation);
+
+  const byRec: PipelineSummary["byRecommendation"] = {
+    strong_yes: 0,
+    yes: 0,
+    maybe: 0,
+    no: 0,
+  };
+  for (const row of recRows) {
+    const key = row.recommendation as keyof typeof byRec;
+    if (key in byRec) {
+      byRec[key] = Number(row.cnt);
+    }
+  }
+
+  return {
+    totalActive,
+    stalledCandidates: Number(stalledRow?.stalled ?? 0),
+    stalledDays: STALLED_DAYS,
+    unscored: Number(unscoredRow?.unscored ?? 0),
+    byRecommendation: byRec,
+  };
+}

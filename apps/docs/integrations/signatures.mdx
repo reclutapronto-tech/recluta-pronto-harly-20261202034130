@@ -1,0 +1,124 @@
+---
+title: "E-signatures and offer signing"
+description: "Configure Harly Sign or DocuSeal to send offer letters for e-signature and verify the signed state safely before you close out a hire in Harly."
+---
+
+Harly supports native signing through Harly Sign and remote signing through
+DocuSeal. Native signing is built in and requires no external account. A
+document becomes signed from a verified signing state transition, not from a
+browser redirect alone.
+
+## Harly Sign
+
+Use Harly Sign when candidates should sign inside Harly's candidate portal.
+
+<Steps>
+  <Step title="Choose the offer delivery channel">
+    Open **Settings → Integrations → Harly Sign**. Under **Offer signature
+    delivery**, select **Native (built-in)**. Harly Sign is connected by
+    default; this setting chooses the channel used when an offer is sent.
+  </Step>
+  <Step title="Configure signing controls">
+    Select **Signature settings** or open **Settings → Signature**. You can
+    enable self-signing, remote signing links, saved signatures, the signing
+    timeline, and email OTP for remote recipients. You can also set the link
+    lifetime and automatic reminders. See
+    [reminders and link lifetime](#reminders-and-link-lifetime).
+  </Step>
+  <Step title="Create the offer">
+    Open an active candidate application, choose **New offer**, enter the offer
+    terms, and attach a PDF offer letter or generate one from a template. Save
+    the offer as a draft.
+  </Step>
+  <Step title="Place required fields and send">
+    Choose **Send offer**. With Native selected, Harly opens **Place signature
+    fields**. Add **Signature**, **Date**, or **Text** fields, position them on
+    the PDF, and select **Send offer**. Documents use the same dialog, titled
+    **Prepare for signing**, where you also add signers in signing order. See
+    [documents](/product/documents#send-a-document-for-signature).
+  </Step>
+  <Step title="Verify completion">
+    The candidate opens the secure link, verifies the email OTP if you enabled
+    it, completes every required field, and accepts the e-sign disclosure.
+    Confirm the offer/document state on the Harly record before marking the
+    application hired.
+  </Step>
+</Steps>
+
+<Warning>
+  Native signing requires at least one required signature field. If no field is
+  saved, Harly keeps the offer in draft and refuses to send it.
+</Warning>
+
+### Reminders and link lifetime
+
+Set these values in **Settings → Signature**:
+
+| Setting | Default | Range | Behavior |
+| --- | --- | --- | --- |
+| **Link lifetime (days)** | 30 | 3 to 365 | Each signer's clock starts when they are invited, not when the document is sent. |
+| **Remind signers every (days)** | 3 | 0 to 30 | Counted from when the current signer was invited or last reminded. `0` turns automatic reminders off. |
+| **Maximum automatic reminders** | 3 | 0 to 10 | Per signer. Manual reminders from the document page do not count toward this limit. |
+
+Each reminder emails a fresh link. Links from earlier invitations and reminders
+keep working until the signer finishes.
+
+### Consent and evidence
+
+Before signing, every external signer accepts an e-sign disclosure. Harly stamps
+the consent time on the server, not from the signer's browser, and stores it
+with the disclosure version. Harly also records the signer's IP address,
+browser, the document fingerprint, and what they entered. Documents signed
+before Harly 0.3.0 have no consent timestamp because none was recorded.
+
+When signing completes, Harly produces a completion certificate. Download it
+from the document page next to the signed PDF.
+
+## DocuSeal
+
+Use DocuSeal when you want a separate hosted or self-hosted signing service.
+Configure the Harly workspace connection in **Settings → Integrations →
+DocuSeal**.
+
+<Steps>
+  <Step title="Connect the instance">
+    Enter the DocuSeal base URL and API token in the integration card. The URL
+    must use HTTPS and must not include `/api`, credentials, a query string, or
+    a fragment. Harly encrypts the API token at rest.
+  </Step>
+  <Step title="Enable the provider">
+    Enable DocuSeal and save. Harly generates a per-workspace webhook secret.
+    To use DocuSeal for offers, return to **Settings → Integrations → Harly
+    Sign** and select **DocuSeal** under **Offer signature delivery**.
+  </Step>
+  <Step title="Register the webhook">
+    Copy the webhook URL shown in the DocuSeal integration card and configure
+    DocuSeal to POST to:
+
+    ```text
+    https://harly.example.com/api/integrations/docuseal/webhook?ws=<workspace-id>
+    ```
+
+    Send the per-workspace secret in `X-DocuSeal-Secret` or the supported HMAC
+    signature header.
+  </Step>
+  <Step title="Test a signing request">
+    Send a test offer and confirm the submission appears in DocuSeal. Harly
+    verifies terminal status with a provider read before it updates the local
+    offer and document records.
+  </Step>
+</Steps>
+
+## Recovery rules
+
+- A candidate redirect can show `pending` while webhook verification is still
+  running.
+- A voided or expired submission must not be treated as signed. Voiding a
+  native request keeps signatures already given in the audit record, but they
+  are not applied to a new request.
+- A declined request ends for every signer. Edit the document and send it
+  again.
+- If the provider is unavailable, keep the offer record and retry the provider
+  operation after checking the integration status.
+- Never mark a document signed by editing the database or trusting an email
+  without a verified provider event.

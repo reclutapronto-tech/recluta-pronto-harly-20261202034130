@@ -1,0 +1,33 @@
+{
+  "name": "@harly/db",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate",
+    "db:verify-migrations": "tsx scripts/verify-migrations.ts",
+    "db:studio": "drizzle-kit studio",
+    "db:push": "drizzle-kit push",
+    "db:seed": "tsx scripts/seed.ts",
+    "db:seed:demo": "tsx scripts/seed-demo.ts",
+    "db:migrate:local": "tsx scripts/migrate.ts",
+    "db:backfill-usernames": "tsx scripts/backfill-usernames.ts",
+    "db:backfill-signature-fields": "tsx scripts/backfill-signature-fields.ts",
+    "test": "node --import tsx --test scripts/*.test.ts"
+  },
+  "dependencies": {
+    "@harly/config": "workspace:*",
+    "drizzle-orm": "^0.45.2",
+    "postgres": "^3.4.9",
+    "@harly/storage": "workspace:*"
+  },
+  "devDependencies": {
+    "dotenv": "^17.4.2",
+    "tsx": "^4.23.13",
+    "drizzle-kit": "^0.31.10"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./stage-kind": "./src/stage-kind.ts"
+  }
+}

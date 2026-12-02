@@ -1,0 +1,112 @@
+---
+title: "Offers and signatures"
+description: "Generate an offer letter, send it for e-signature with Harly Sign or DocuSeal, and safely confirm the accepted state before you close out a hire."
+---
+
+An offer turns a hiring decision into a document the candidate can accept and
+sign. Harly generates the offer, tracks its state, and collects a signature
+through Harly Sign (built-in) or DocuSeal (self-hosted external service).
+
+## Offer states
+
+| State | Meaning |
+| --- | --- |
+| Draft | Created, editable, not sent. |
+| Sent | Delivered to the candidate for review. |
+| Accepted | Candidate accepted — includes a signed document if signing was configured. |
+| Declined | Candidate declined. |
+| Withdrawn | Offer withdrawn by your team before a decision. |
+
+## Generate an offer
+
+<Steps>
+  <Step title="Open the application">
+    From the candidate's application, choose **Create offer**. An offer is always
+    tied to one application, so the record stays linked to the role.
+  </Step>
+  <Step title="Fill the offer">
+    Set the title, compensation, start date, and any custom fields your workspace
+    uses. Attach or generate an offer letter.
+  </Step>
+  <Step title="Review">
+    Preview the rendered document. An offer stays a **draft** until you send it,
+    so you can edit it freely before this step.
+  </Step>
+</Steps>
+
+## Send for signature with Harly Sign
+
+Harly Sign is the built-in native flow. No external account is required.
+
+<Steps>
+  <Step title="Choose native delivery">
+    Open **Settings → Integrations → Harly Sign** and select **Native
+    (built-in)** under **Offer signature delivery**. Use **Signature settings**
+    to control OTP, remote links, saved signatures, reminders, and the signing
+    timeline.
+  </Step>
+  <Step title="Open the prepare dialog">
+    Choose **Send offer** on the draft offer. Harly opens **Place signature
+    fields**, the same signer-first dialog used for
+    [documents](/product/documents#send-a-document-for-signature). The candidate
+    is the signer.
+  </Step>
+  <Step title="Place fields">
+    Add **Signature**, **Date**, or **Text** fields and drag them into place on
+    the offer letter. At least one signature field is required.
+  </Step>
+  <Step title="Send">
+    Choose **Send offer**. The candidate receives a secure link to review and
+    sign. No account is required on their side. The candidate goes through the
+    same [signer experience](/product/documents#signer-experience) as for
+    documents, including the consent step and the option to decline with a
+    reason.
+  </Step>
+  <Step title="Confirm accepted state">
+    After signing, the offer transitions to **Accepted**. Verify this on the
+    offer record before marking the hire.
+
+    <Warning>
+      Do not mark a hire on the strength of a forwarded PDF or a verbal yes.
+      Confirm the offer state is **Accepted** on the offer record in Harly.
+    </Warning>
+  </Step>
+</Steps>
+
+Harly sends [automatic reminders](/product/documents#reminders) to a candidate
+who has not signed yet, based on your workspace signature settings.
+
+## Send for signature with DocuSeal
+
+If you prefer to use a self-hosted DocuSeal instance, configure it in
+**Settings → Integrations → DocuSeal** before sending. See
+[signatures](/integrations/signatures) for provider setup.
+
+When DocuSeal is configured and selected as the offer delivery channel, the
+offer sending flow routes signing through DocuSeal instead of Harly Sign.
+DocuSeal calls back via a webhook;
+Harly reconciles the signing status asynchronously.
+
+<Warning>
+  A browser redirect after signing may show `pending` while the webhook
+  reconciliation is running. Wait for the offer record to update — do not
+  manually change the state.
+</Warning>
+
+## Decline and withdraw
+
+- **Decline:** The candidate declines. The application stays open for you to
+  decide the next step (typically reject or reconsider).
+- **Withdraw:** Your team withdraws the offer before the candidate decides.
+  This is the only team-side state change available after an offer is sent.
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Signatures" icon="file-signature" href="/integrations/signatures">
+    Configure Harly Sign or DocuSeal.
+  </Card>
+  <Card title="Candidates and pipeline" icon="users" href="/product/candidates-and-pipeline">
+    Mark the hire on the application after the offer is accepted.
+  </Card>
+</CardGroup>

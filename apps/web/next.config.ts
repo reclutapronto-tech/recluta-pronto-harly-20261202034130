@@ -1,0 +1,103 @@
+import type { NextConfig } from "next";
+import createNextIntlPlugin from "next-intl/plugin";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+
+// The product version is the monorepo root package.json version (bumped on
+// every release), inlined at build time so client UI can show it.
+const harlyVersion = (
+  JSON.parse(
+    readFileSync(path.join(process.cwd(), "../../package.json"), "utf8"),
+  ) as { version?: string }
+).version;
+
+const nextConfig: NextConfig = {
+  env: {
+    NEXT_PUBLIC_HARLY_VERSION: harlyVersion ?? "",
+  },
+  output: "standalone",
+  outputFileTracingRoot: path.join(process.cwd(), "../.."),
+  outputFileTracingExcludes: {
+    "/*": ["src/lib/ai/surfaces/*.ts"],
+  },
+  outputFileTracingIncludes: {
+    "/api/pdfjs/*": [
+      "./node_modules/pdfjs-dist/build/pdf.min.mjs",
+      "./node_modules/pdfjs-dist/build/pdf.worker.min.mjs",
+    ],
+  },
+  // These controls make the standalone production build deterministic and
+  // memory-aware. Turbopack does not need them during `next dev`, and keeping
+  // them out of development avoids reserving build workers on small machines.
+  experimental:
+    process.env.NODE_ENV === "production"
+      ? {
+          cpus: 2,
+          memoryBasedWorkersCount: false,
+          parallelServerBuildTraces: false,
+          parallelServerCompiles: false,
+          // Some constrained runners can leave the isolated worker waiting
+          // indefinitely. CI keeps the faster worker by default, while this
+          // escape hatch makes the build recoverable for those environments.
+          webpackBuildWorker:
+            process.env.HARLY_DISABLE_WEBPACK_BUILD_WORKER !== "1",
+          webpackMemoryOptimizations: true,
+        }
+      : {
+          // Keep development predictable across machines. Turbopack's
+          // persistent cache can otherwise grow to several GB under .next/dev.
+          turbopackFileSystemCacheForDev: false,
+        },
+  // Dev only: lets another device on the LAN load dev assets and HMR
+  // (hosts from `HARLY_DEV_ORIGINS`, the same list the auth origin check uses).
+  allowedDevOrigins: (process.env.HARLY_DEV_ORIGINS ?? "")
+    .split(",")
+    .map((origin) => origin.trim().replace(/^https?:\/\//, "").replace(/:\d+$/, ""))
+    .filter(Boolean),
+  typedRoutes: true,
+  transpilePackages: [
+    "@harly/db",
+    "@harly/auth",
+    "@harly/storage",
+    "@harly/emails",
+    "@harly/api",
+    "@harly/config",
+  ],
+  serverExternalPackages: ["postgres", "unpdf"],
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          {
+            key: "X-Content-Type-Options",
+            value: "nosniff",
+          },
+          {
+            key: "X-Frame-Options",
+            value: "SAMEORIGIN",
+          },
+          {
+            key: "Referrer-Policy",
+            value: "strict-origin-when-cross-origin",
+          },
+          {
+            key: "Permissions-Policy",
+            value: "camera=(), microphone=(), geolocation=()",
+          },
+          ...(process.env.NODE_ENV === "production"
+            ? [
+                {
+                  key: "Strict-Transport-Security",
+                  value: "max-age=31536000; includeSubDomains",
+                },
+              ]
+            : []),
+        ],
+      },
+    ];
+  },
+};
+
+const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
+export default withNextIntl(nextConfig);

@@ -1,0 +1,126 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const m = vi.hoisted(() => ({
+  magicLink: false,
+  createMagicLinkToken: vi.fn(async () => "tok"),
+  findActiveCandidateByEmail: vi.fn(),
+  send: vi.fn(),
+  createElement: vi.fn(),
+  portalMagicLinkSubject: vi.fn(() => "localized-subject"),
+  hasSender: true,
+}));
+vi.mock("next/headers", () => ({
+  cookies: async () => ({}),
+  headers: async () => new Headers(),
+}));
+vi.mock("react", async (orig) => ({ ...(await orig<typeof import("react")>()), createElement: m.createElement }));
+vi.mock("drizzle-orm", () => ({
+  and: vi.fn(), eq: vi.fn(), asc: vi.fn(), count: vi.fn(), desc: vi.fn(), gt: vi.fn(), inArray: vi.fn(), isNull: vi.fn(),
+  sql: Object.assign(vi.fn(), { raw: vi.fn() }),
+}));
+vi.mock("@harly/db", () => {
+  const chain: unknown = new Proxy(function () {}, {
+    get: (_t, p) => (p === "then" ? (r: (v: unknown) => void) => r([{ count: 0 }]) : () => chain),
+    apply: () => chain,
+  });
+  const tables = Object.fromEntries(
+    [
+      "applications", "applicationStageHistory", "activityEvents", "applicationAnswers",
+      "applicationQuestions", "candidateFiles", "jobs", "offers", "signatureRecipients",
+      "workspaceSettings", "consentRecords", "candidatePortalMagicLinks", "member", "organization", "user",
+    ].map((k) => [k, {}]),
+  );
+  return { db: chain, ...tables };
+});
+vi.mock("@harly/emails", () => ({ PortalMagicLinkEmail: "PortalMagicLinkEmail", portalMagicLinkSubject: m.portalMagicLinkSubject }));
+vi.mock("@/lib/portal-auth", () => ({
+  PORTAL_SESSION_COOKIE: "c",
+  createMagicLinkToken: m.createMagicLinkToken,
+  deletePortalSession: vi.fn(),
+  getSinglePortalWorkspace: async () => ({ id: "ws1", slug: "a" }),
+  resolvePortalSession: vi.fn(),
+}));
+vi.mock("@/lib/portal-auth-methods", () => ({
+  getPortalAuthMethods: async () => ({ magicLink: m.magicLink }),
+}));
+vi.mock("@/lib/email", () => ({ getWorkspaceEmailSender: async () => (m.hasSender ? { send: m.send } : null) }));
+vi.mock("@/lib/portal-credentials", () => ({ findActiveCandidateByEmail: m.findActiveCandidateByEmail }));
+vi.mock("@/server/api/ratelimit", () => ({ clientIp: () => "1.1.1.1", enforceRateLimit: vi.fn(async () => undefined) }));
+vi.mock("@/lib/logger", () => ({ createLogger: () => ({ error: vi.fn(), info: vi.fn(), warn: vi.fn() }) }));
+vi.mock("@/lib/public-origin", () => ({ getHarlyPublicOrigin: () => "http://localhost:3000" }));
+vi.mock("@/lib/esign/client", () => ({}));
+vi.mock("@/lib/esign/offer-signing", () => ({}));
+vi.mock("@/features/pipeline/stage-resolver", () => ({}));
+vi.mock("@/features/jobs/config", () => ({}));
+vi.mock("@/features/portal/application-validation", () => ({}));
+vi.mock("@/features/applications/notifications", () => ({}));
+vi.mock("@/features/applications/resume-upload", () => ({}));
+vi.mock("@/features/applications/pipeline-order", () => ({}));
+vi.mock("@/features/applications/data", () => ({}));
+vi.mock("@/server/events/emit", () => ({}));
+vi.mock("@/server/webhooks/emit", () => ({}));
+vi.mock("@/features/offers/core", () => ({}));
+
+import { applyToJobAction, sendPortalMagicLinkAction } from "./actions";
+
+vi.mock("next-intl/server", async () => (await import("@/test-support/intl-server-mock")).intlServerMock);
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.unstubAllEnvs();
+  m.hasSender = true;
+  m.findActiveCandidateByEmail.mockReset();
+  m.findActiveCandidateByEmail.mockResolvedValue(null);
+});
+
+describe("sendPortalMagicLinkAction server-side gating", () => {
+  it("refuses and creates no token when magic link is not available", async () => {
+    m.magicLink = false;
+    const r = await sendPortalMagicLinkAction("a@example.com");
+    expect(r.ok).toBe(false);
+    expect(m.createMagicLinkToken).not.toHaveBeenCalled();
+  });
+
+  it("issues a token when magic link is available", async () => {
+    m.magicLink = true;
+    m.findActiveCandidateByEmail.mockResolvedValue({ firstName: "Casey", preferredEmailLocale: "fr" });
+    const r = await sendPortalMagicLinkAction("a@example.com");
+    expect(r.ok).toBe(true);
+    expect(m.createMagicLinkToken).toHaveBeenCalledWith("ws1", "a@example.com");
+    expect(m.portalMagicLinkSubject).toHaveBeenCalledWith("fr");
+    expect(m.send).toHaveBeenCalledWith(expect.objectContaining({
+      subject: "localized-subject",
+    }));
+    expect(m.createElement).toHaveBeenCalledWith("PortalMagicLinkEmail", expect.objectContaining({
+      candidateName: "Casey",
+      locale: "fr",
+    }));
+  });
+
+  it("uses English fallback when the recipient has no saved preference", async () => {
+    m.magicLink = true;
+    m.findActiveCandidateByEmail.mockResolvedValue(null);
+    const r = await sendPortalMagicLinkAction("unknown@example.com");
+    expect(r).toEqual({ ok: true });
+    expect(m.portalMagicLinkSubject).toHaveBeenCalledWith(undefined);
+    expect(m.createElement).toHaveBeenCalledWith("PortalMagicLinkEmail", expect.objectContaining({
+      locale: undefined,
+    }));
+  });
+
+  it("does not claim delivery in production when no sender is configured", async () => {
+    m.magicLink = true;
+    m.hasSender = false;
+    vi.stubEnv("NODE_ENV", "production");
+    const r = await sendPortalMagicLinkAction("a@example.com");
+    expect(r.ok).toBe(false);
+    expect(m.send).not.toHaveBeenCalled();
+  });
+});
+
+describe("applyToJobAction honeypot", () => {
+  it("rejects a filled honeypot before touching the session", async () => {
+    const r = await applyToJobAction({ jobId: "j1", answers: {}, honeypot: "spam" });
+    expect(r.ok).toBe(false);
+  });
+});

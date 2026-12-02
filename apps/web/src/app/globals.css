@@ -1,0 +1,1137 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *):not(:is(.light *)));
+
+/*
+ * Harly admin theme. DESIGN.md is a light reference, not a rulebook: this
+ * file is the source of truth while the Deel-inspired redesign settles.
+ *
+ * Warm paper canvas → pure snow surfaces → row wash for selection. Structure
+ * comes from luminance and spacing, not ornament: hairlines that disappear
+ * until looked for, almost no shadow. Near ink is the ACTION color (the
+ * workhorse CTA); chartreuse is a rationed *live signal* , chips, brand marks,
+ * unread, AI , never a primary button field or a decorative block.
+ *
+ * Legacy domain names (--pine, --sage, --kraft …) survive as ALIASES so every
+ * existing consumer (bg-sage, text-pine, …) inherits the retheme untouched.
+ * pine no longer means olive: it resolves to ink action. New code must use the
+ * DESIGN.md names below, not the aliases.
+ */
+:root,
+.light {
+  color-scheme: light;
+  /* Radius doctrine (DESIGN.md , Spacing & Shapes). --radius is the `lg` step
+     that shadcn's calc() chain hangs off; the named steps below are canonical. */
+  --radius: 1rem;
+
+  /* ── Surfaces ── */
+  --warm-paper: #f5f5f4;   /* 0 , app canvas, sidebar plane */
+  --pure-snow: #ffffff;    /* 1 , shell, panels, popovers */
+  --soft-kraft: #efefed;   /* 2 , chips at rest, secondary fills */
+  --row-wash: #f0f0ee;     /* 3 , hover/selected human rows */
+  --sage-wash: #eef9d6;    /* 4 , soft active tint (nav, chips) */
+  --card-inset: #f6f6f4;   /* rows/fields living inside a white card */
+  --lime-wash: #f1fbdd;    /* selected tiles, progress track */
+  --lime-glow: #e4f6bf;    /* top-of-page wash behind the header */
+
+  /* ── Ink ── */
+  --near-ink: #171717;     /* primary text + primary solid actions */
+  --soft-ink: #6a6a67;     /* secondary body, column headers , ≥4.5:1 on paper */
+  --quiet-mist: #9a9a96;   /* placeholders, disabled labels, tertiary meta */
+
+  /* ── Lines ── */
+  --hairline-c: #ececea;   /* borders that almost disappear */
+  --mist-border: #e4e4e1;  /* slightly stronger dividers on pure white */
+
+  /* ── Signal (rationed) ── */
+  --chartreuse-signal: #b8f04a;
+  --chartreuse-ink: #23300a;
+  --sage-ink-c: #3f5a0c;
+
+  /* ── Status + tags ── */
+  --status-quiet: #e8eef2;      /* neutral status pill bg (Pending) */
+  --status-quiet-ink: #5b6b76;  /* text inside quiet status pills */
+  --tag-solid: #171717;         /* high-weight category tag (Product) */
+
+  /* ── Semantic ── */
+  --warning-clay: #b45309;
+  --danger-rust: #d6453a;
+  --success-olive: #4d7c0f;
+
+  /* ── Legacy aliases , do not use in new code ── */
+  --paper: var(--warm-paper);
+  --paper-raised: var(--pure-snow);
+  --kraft: var(--soft-kraft);
+  --ink: var(--near-ink);
+  --ink-soft: var(--soft-ink);
+  --pine: var(--near-ink);        /* retired as olive , now ink action */
+  --pine-strong: #2e2e2e;         /* hover for the ink pill (softer black) */
+  --sage: var(--sage-wash);
+  --sage-ink: var(--sage-ink-c);
+  --lime: var(--chartreuse-signal);
+  --lime-ink: var(--chartreuse-ink);
+  --clay: var(--warning-clay);
+  --slate-info: var(--status-quiet-ink);
+  --rust: var(--danger-rust);
+  --hairline: var(--hairline-c);
+
+  /* ── shadcn semantics → tokens (primitives untouched) ── */
+  --background: var(--warm-paper);
+  --foreground: var(--near-ink);
+
+  --card: var(--pure-snow);
+  --card-foreground: var(--near-ink);
+
+  --popover: var(--pure-snow);
+  --popover-foreground: var(--near-ink);
+
+  /* Default admin CTA = near ink + white label. Chartreuse is NOT primary. */
+  --primary: var(--near-ink);
+  --primary-foreground: #ffffff;
+
+  --secondary: var(--kraft);
+  --secondary-foreground: #2c2a24;
+
+  --muted: var(--kraft);
+  --muted-foreground: var(--ink-soft);
+
+  --accent: var(--sage);
+  --accent-foreground: var(--sage-ink);
+
+  --destructive: var(--rust);
+  --destructive-foreground: #ffffff;
+
+  --success: var(--success-olive);
+  --success-foreground: #ffffff;
+  --warning: var(--warning-clay);
+  --warning-foreground: #ffffff;
+  --info: var(--status-quiet-ink);
+  --info-foreground: #ffffff;
+
+  --border: var(--hairline-c);
+  --input: var(--mist-border);
+  --ring: var(--near-ink);
+
+  /* Charts still need separable hues , they are data, not chrome. Ink leads,
+     chartreuse is the single accent, the rest are quiet neutrals + semantics. */
+  --chart-1: var(--near-ink);
+  --chart-2: #8fcf2a;
+  --chart-3: var(--status-quiet-ink);
+  --chart-4: var(--warning-clay);
+  --chart-5: var(--danger-rust);
+
+  /* Sidebar is a flat icon rail on the canvas; active = soft wash, not a brick. */
+  --sidebar: var(--warm-paper);
+  --sidebar-foreground: #2a2a28;
+  --sidebar-primary: var(--near-ink);
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: var(--row-wash);
+  --sidebar-accent-foreground: var(--near-ink);
+  --sidebar-border: var(--hairline-c);
+  --sidebar-ring: var(--near-ink);
+
+  /* Portal sidebar (dark evergreen variant, applied via .portal-sidebar class). */
+  --portal-sidebar: #2a331a;
+  --portal-sidebar-foreground: #ffffff;
+  --portal-sidebar-muted: rgba(255,255,255,0.55);
+  --portal-sidebar-accent: rgba(255,255,255,0.08);
+  --portal-sidebar-accent-foreground: #ffffff;
+  --portal-sidebar-border: rgba(255,255,255,0.08);
+
+  /* ── Public job board (candidate-facing). Workspaces override via inline style. ── */
+  --board-primary: #18181b;
+  --board-primary-foreground: #ffffff;
+  --board-primary-contrast: #ffffff;
+  --board-primary-soft: #f4f4f5;
+  --board-surface: #ffffff;
+  --board-surface-muted: #fafafa;
+}
+
+/* ── Motion tokens (mirrors lib/motion.ts; DESIGN.md "Motion") ──
+   Durations and easing live here so CSS and framer/motion agree. The
+   reduced-motion guard further down collapses every duration to zero. */
+:root {
+  --motion-instant: 100ms;
+  --motion-fast: 150ms;
+  --motion-base: 220ms;
+  --motion-slow: 350ms;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-info: var(--info);
+  --color-info-foreground: var(--info-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  --color-paper: var(--paper);
+  --color-paper-raised: var(--paper-raised);
+  --color-kraft: var(--kraft);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-pine: var(--pine);
+  --color-pine-strong: var(--pine-strong);
+  --color-sage: var(--sage);
+  --color-sage-ink: var(--sage-ink);
+  --color-lime: var(--lime);
+  --color-lime-ink: var(--lime-ink);
+  --color-clay: var(--clay);
+  --color-slate-info: var(--slate-info);
+  --color-rust: var(--rust);
+
+  --color-board-primary: var(--board-primary);
+  --color-board-primary-foreground: var(--board-primary-foreground);
+  --color-board-primary-soft: var(--board-primary-soft);
+  --color-board-surface: var(--board-surface);
+  --color-board-surface-muted: var(--board-surface-muted);
+
+  --color-portal-sidebar: var(--portal-sidebar);
+  --color-portal-sidebar-foreground: var(--portal-sidebar-foreground);
+  --color-portal-sidebar-muted: var(--portal-sidebar-muted);
+  --color-portal-sidebar-accent: var(--portal-sidebar-accent);
+  --color-portal-sidebar-accent-foreground: var(--portal-sidebar-accent-foreground);
+  --color-portal-sidebar-border: var(--portal-sidebar-border);
+
+  --color-warm-paper: var(--warm-paper);
+  --color-pure-snow: var(--pure-snow);
+  --color-soft-kraft: var(--soft-kraft);
+  --color-row-wash: var(--row-wash);
+  --color-near-ink: var(--near-ink);
+  --color-soft-ink: var(--soft-ink);
+  --color-quiet-mist: var(--quiet-mist);
+  --color-hairline: var(--hairline-c);
+  --color-mist-border: var(--mist-border);
+  --color-chartreuse-signal: var(--chartreuse-signal);
+  --color-chartreuse-ink: var(--chartreuse-ink);
+  --color-sage-wash: var(--sage-wash);
+  --color-card-inset: var(--card-inset);
+  --color-lime-wash: var(--lime-wash);
+  --color-status-quiet: var(--status-quiet);
+  --color-status-quiet-ink: var(--status-quiet-ink);
+  --color-tag-solid: var(--tag-solid);
+  --color-warning-clay: var(--warning-clay);
+  --color-danger-rust: var(--danger-rust);
+  --color-success-olive: var(--success-olive);
+
+  /* Radius doctrine (DESIGN.md): pills for chips + primary CTA + filters; rows
+     and panels are soft rectangles. Nothing else is rounded-full. */
+  --radius-sm: 8px;   /* checkbox, tiny chip */
+  --radius-md: 12px;  /* inputs, small buttons, menus */
+  --radius-lg: 16px;  /* cards, panels, table shell */
+  --radius-xl: 20px;
+  --radius-row: 14px;   /* selected rows / soft blocks */
+  --radius-shell: 24px; /* app outer frame */
+  --radius-btn: 10px;   /* buttons (pills stay for chips, filters, nav) */
+  --radius-card: 16px;  /* every white card */
+  --radius-inner: 12px; /* rows/fields inside a card */
+
+  /* Depth = row wash + paper contrast, not drop shadows on every card. */
+  --shadow-soft: 0 1px 2px rgba(23, 23, 23, 0.04);
+  --shadow-float: 0 8px 30px rgba(23, 23, 23, 0.06);
+  /* Cards sit on the canvas by luminance; a 1px whisper keeps them legible on white. */
+  --shadow-card: 0 0 0 1px rgba(23, 23, 23, 0.04);
+
+  --spacing-rail: 60px;    /* icon rail width */
+  --spacing-topbar: 56px;  /* top bar height */
+  --spacing-header: 64px;  /* pill nav header height */
+  --spacing-row: 60px;     /* human table row height */
+
+  /* ── Type , Onest only. Static speaks, variable labels (DESIGN.md). ── */
+  --font-sans:
+    var(--font-instrument), ui-sans-serif, system-ui, -apple-system,
+    "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  /* Chrome face: pills, statuses, badges, column heads, keyboard hints. */
+  --font-chrome:
+    var(--font-instrument), ui-sans-serif, system-ui,
+    sans-serif;
+  --font-mono:
+    var(--font-geist-mono), ui-monospace, "SF Mono", "Menlo", "Consolas",
+    monospace;
+  /* Display is the SAME family , weight 600 + tight tracking does the work
+     (see the .font-display rule below). Never a second family. */
+  --font-display:
+    var(--font-instrument), ui-sans-serif, system-ui, sans-serif;
+  /* Serif = UI serif stack for the customer-branded career-page `font-serif`
+     theme option only. Not part of the Harly admin identity. */
+  --font-serif:
+    ui-serif, Georgia, Cambria, "Times New Roman",
+    serif;
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+  html {
+    min-height: 100%;
+    background: var(--background);
+    scroll-behavior: smooth;
+    /* Reserve the scrollbar lane so the header doesn't shift between short and long pages. */
+    scrollbar-gutter: stable;
+    /* A child wider than the screen must never widen the page: on phones the
+       browser would zoom the whole layout out to fit it. clip (not hidden)
+       keeps position: sticky working. */
+    overflow-x: clip;
+  }
+  body {
+    min-height: 100vh;
+    overflow-x: clip;
+    margin: 0;
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    /* No cv11/ss01 here , those were Inter character variants and are dead
+       features on Onest. Onest's default glyphs are the intended shapes. */
+    font-feature-settings: normal;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+  /* Browser autofill paints a hard yellow/blue fill that ignores our tokens ,
+     repaint it with the theme surface + foreground so inputs stay on-brand in
+     both light and dark. The inset shadow trick is the only way to override the
+     UA autofill background. */
+  input:-webkit-autofill,
+  input:-webkit-autofill:hover,
+  input:-webkit-autofill:focus,
+  input:-webkit-autofill:active,
+  textarea:-webkit-autofill,
+  select:-webkit-autofill {
+    -webkit-text-fill-color: var(--foreground);
+    caret-color: var(--foreground);
+    -webkit-box-shadow: 0 0 0 1000px var(--background) inset;
+    box-shadow: 0 0 0 1000px var(--background) inset;
+    transition: background-color 600000s 0s, color 600000s 0s;
+  }
+  /* Auth screens use borderless underline inputs on a white card. The generic
+     autofill repaint above fills with the paper `--background`, which reads as
+     a hard gray rectangle on the white card. Repaint these with the card
+     surface so the autofilled value blends into the underline field instead of
+     showing a boxed fill. */
+  .auth-field:-webkit-autofill,
+  .auth-field:-webkit-autofill:hover,
+  .auth-field:-webkit-autofill:focus,
+  .auth-field:-webkit-autofill:active {
+    -webkit-box-shadow: 0 0 0 1000px var(--pure-snow) inset;
+    box-shadow: 0 0 0 1000px var(--pure-snow) inset;
+  }
+  /* Tailwind v4 ships buttons as cursor:default , give every interactive
+     control the pointer so hovers never feel dead. Disabled stays default.
+     Elements that opt into their own cursor-* utility keep it (utilities layer
+     outranks base). */
+  button:not(:disabled):not([aria-disabled="true"]),
+  [role="button"]:not([aria-disabled="true"]),
+  [role="menuitem"]:not([data-disabled]),
+  [role="menuitemcheckbox"]:not([data-disabled]),
+  [role="menuitemradio"]:not([data-disabled]),
+  [role="option"]:not([data-disabled]),
+  [role="tab"]:not([aria-disabled="true"]),
+  label[for],
+  summary,
+  select:not(:disabled) {
+    cursor: pointer;
+  }
+  /* Display text: same family, heavier + tighter , the "Good morning" look.
+     600 is the cap , 700 reads shouty on Onest's wide, warm skeleton. */
+  .font-display {
+    font-family: var(--font-display);
+    font-weight: 600;
+    letter-spacing: -0.03em;
+  }
+  /* `.font-cal` is a retired alias. Cal Sans was a third display family; it now
+     resolves to Onest display so the ~14 existing builder/automation call sites
+     keep working without shipping a second font. Do not use in new code , use
+     .font-display. */
+  .font-cal {
+    font-family: var(--font-display);
+    font-weight: 600;
+    letter-spacing: -0.02em;
+  }
+  /* Chrome face , the *labelling* half of the type system. Apply to status
+     pills, category chips, badges, counters, column headers and keyboard hints
+     at 11,13px. Never to body copy, buttons with verbs, names, or headings. */
+  .font-chrome {
+    font-family: var(--font-chrome);
+    font-variation-settings: "wght" 500;
+    letter-spacing: 0.01em;
+  }
+  /* Table column header , frame 01 (`USERS  ROLE  STATUS`): quiet structure. */
+  .type-col-head {
+    font-family: var(--font-chrome);
+    font-size: 12px;
+    line-height: 1.2;
+    font-variation-settings: "wght" 500;
+    letter-spacing: 0.06em;
+    color: var(--soft-ink);
+  }
+  /* Digits must not dance between rows. */
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+  th,
+  td {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Scrolls (wheel, trackpad, keyboard) with no visible scrollbar chrome ,
+   for panels that must cap their height without looking capped. */
+.scrollbar-hide {
+  scrollbar-width: none; /* Firefox */
+  -ms-overflow-style: none; /* legacy Edge */
+}
+.scrollbar-hide::-webkit-scrollbar {
+  display: none; /* Chrome, Safari */
+}
+
+/* Public board pages opt into a neutral white canvas regardless of admin chrome. */
+.board-canvas {
+  background: var(--board-surface);
+  color: var(--foreground);
+}
+
+/* Portal sidebar overrides: dark evergreen variant scoped via .portal-sidebar wrapper. */
+.portal-sidebar {
+  --sidebar: var(--portal-sidebar);
+  --sidebar-foreground: var(--portal-sidebar-foreground);
+  --sidebar-primary: var(--lime);
+  --sidebar-primary-foreground: var(--lime-ink);
+  --sidebar-accent: var(--portal-sidebar-accent);
+  --sidebar-accent-foreground: var(--portal-sidebar-accent-foreground);
+  --sidebar-border: var(--portal-sidebar-border);
+  --sidebar-ring: var(--lime);
+}
+
+@keyframes shimmer {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(200%);
+  }
+}
+
+@keyframes text-shimmer {
+  from {
+    background-position: 100% center;
+  }
+  to {
+    background-position: 0% center;
+  }
+}
+
+.animate-shimmer {
+  animation: text-shimmer var(--shimmer-duration, 2s) linear infinite;
+}
+
+/* Aurora drift , slow, breathing mesh for the setup/auth brand panel.
+   transform + opacity only (GPU); paused under reduced-motion. */
+@keyframes aurora-a {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.55;
+  }
+  50% {
+    transform: translate3d(8%, 6%, 0) scale(1.15);
+    opacity: 0.8;
+  }
+}
+
+@keyframes aurora-b {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1.1);
+    opacity: 0.45;
+  }
+  50% {
+    transform: translate3d(-7%, -5%, 0) scale(0.95);
+    opacity: 0.7;
+  }
+}
+
+.animate-aurora-a {
+  animation: aurora-a 22s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.animate-aurora-b {
+  animation: aurora-b 26s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-aurora-a,
+  .animate-aurora-b {
+    animation: none;
+  }
+}
+
+@keyframes fadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ── Polish motion (transitions.dev token scale) ──
+   All composite-only (transform/opacity). Every rule below is switched off
+   under prefers-reduced-motion at the end of this block. */
+
+/* First paint of a group of widgets: 6px rise + fade, 40ms apart, capped at
+   the 6th child (200ms) so the last card never feels late. Runs on mount only;
+   a router refresh keeps the DOM, so it never replays. */
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.stagger-in > * {
+  animation: rise-in var(--motion-base) var(--ease-out) both;
+}
+.stagger-in > :nth-child(2) { animation-delay: 40ms; }
+.stagger-in > :nth-child(3) { animation-delay: 80ms; }
+.stagger-in > :nth-child(4) { animation-delay: 120ms; }
+.stagger-in > :nth-child(5) { animation-delay: 160ms; }
+.stagger-in > :nth-child(n + 6) { animation-delay: 200ms; }
+
+/* Kanban pickup: the drag overlay grows 2% as it leaves the lane. */
+@keyframes drag-pickup {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.02);
+  }
+}
+
+.drag-pickup {
+  animation: drag-pickup var(--motion-fast) var(--ease-out) both;
+}
+
+/* Skeleton shimmer: a soft sheen sweeps the block once per 1.6s. The sheen is
+   a pseudo-element moved with transform, so it stays on the compositor. */
+:root {
+  --skeleton-sheen: rgba(255, 255, 255, 0.65);
+}
+.dark {
+  --skeleton-sheen: rgba(255, 255, 255, 0.07);
+}
+
+@keyframes skeleton-sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+.skeleton-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+.skeleton-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, var(--skeleton-sheen), transparent);
+  animation: skeleton-sweep 1.6s var(--ease-in-out) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stagger-in > *,
+  .drag-pickup {
+    animation: none;
+  }
+  .skeleton-shimmer::after {
+    animation: none;
+    display: none;
+  }
+}
+
+/* ── Auth motion (login / signup / forgot / reset) ──
+   Values reference the transitions.dev motion-token scale (see
+   .agents/skills/transitions-dev). Duration-fast 250ms / smooth-out easing for
+   surface entrance; a staggered blurred rise for stacked auth rows. */
+@keyframes auth-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+    filter: blur(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+  }
+}
+
+/* Each row lifts on a 40ms stagger; total kept under ~300ms per polish rules. */
+.auth-stagger > * {
+  animation: auth-rise 400ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.auth-stagger > *:nth-child(1) { animation-delay: 0ms; }
+.auth-stagger > *:nth-child(2) { animation-delay: 40ms; }
+.auth-stagger > *:nth-child(3) { animation-delay: 80ms; }
+.auth-stagger > *:nth-child(4) { animation-delay: 120ms; }
+.auth-stagger > *:nth-child(5) { animation-delay: 160ms; }
+.auth-stagger > *:nth-child(6) { animation-delay: 200ms; }
+
+/* Card entrance: modal-like scale-up (0.98 pre-scale) with smooth-out. */
+@keyframes auth-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+.auth-card-enter {
+  animation: auth-card-in 250ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Exit before a hard navigation (setup → signup → onboarding). A quiet rise +
+   fade + soft blur so the leaving surface hands off instead of snapping to a
+   blank reload. Pairs with the arriving page's entrance. */
+@keyframes auth-leave {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-8px);
+    filter: blur(3px);
+  }
+}
+.auth-leaving {
+  animation: auth-leave 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Button loading spinner. */
+@keyframes auth-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.auth-spinner {
+  animation: auth-spin 700ms linear infinite;
+}
+
+/* Harly Sign — contextual field toolbar. Pops from the field with a small
+   scale + fade (dropdown-open token: 250ms, smooth-out, 0.97 pre-scale). */
+@keyframes t-field-toolbar-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 4px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+.t-field-toolbar {
+  animation: t-field-toolbar-in 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  transform-origin: bottom center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-stagger > *,
+  .auth-card-enter,
+  .auth-leaving,
+  .t-field-toolbar {
+    animation: none;
+  }
+  .auth-spinner {
+    animation-duration: 1400ms;
+  }
+}
+
+@keyframes board-page-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.board-page-enter {
+  animation: board-page-in 300ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* ── Submit button animations ── */
+@keyframes check-in {
+  0% {
+    stroke-dashoffset: 24;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+.checkmark-anim {
+  animation: check-in 350ms cubic-bezier(0.23, 1, 0.32, 1) forwards;
+}
+
+/* ── Tiptap editor ── */
+.tiptap {
+  outline: none;
+  padding: 0.625rem 0.75rem;
+  font-size: 0.875rem;
+  line-height: 1.6;
+  color: var(--ink);
+}
+.tiptap p { margin-bottom: 0.5rem; }
+.tiptap p:last-child { margin-bottom: 0; }
+.tiptap h1 { font-size: 1.15rem; font-weight: 700; margin-top: 0.75rem; margin-bottom: 0.4rem; }
+.tiptap h2 { font-size: 1.05rem; font-weight: 700; margin-top: 0.75rem; margin-bottom: 0.35rem; }
+.tiptap h3 { font-size: 0.95rem; font-weight: 600; margin-top: 0.5rem; margin-bottom: 0.25rem; }
+.tiptap ul { list-style: disc; padding-left: 1.25rem; margin-bottom: 0.5rem; }
+.tiptap ol { list-style: decimal; padding-left: 1.25rem; margin-bottom: 0.5rem; }
+.tiptap li { margin-bottom: 0.2rem; }
+.tiptap li > p { margin-bottom: 0; }
+.tiptap blockquote { border-left: 3px solid var(--hairline); padding-left: 0.75rem; color: var(--ink-soft); margin-bottom: 0.5rem; }
+.tiptap strong { font-weight: 600; }
+.tiptap em { font-style: italic; }
+.tiptap s { text-decoration: line-through; }
+.tiptap code { background: var(--kraft); border-radius: 3px; padding: 0.1em 0.35em; font-size: 0.8em; font-family: var(--font-mono); }
+.tiptap p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  color: var(--ink-soft);
+  opacity: 0.6;
+  pointer-events: none;
+  height: 0;
+}
+
+/* ── Job content prose (public board) ── */
+.prose-job p { margin-bottom: 0.5rem; }
+.prose-job p:last-child { margin-bottom: 0; }
+.prose-job h1 { font-size: 1.1rem; font-weight: 700; margin-top: 0.75rem; margin-bottom: 0.4rem; }
+.prose-job h2 { font-size: 1rem; font-weight: 700; margin-top: 0.75rem; margin-bottom: 0.35rem; }
+.prose-job h3 { font-size: 0.9rem; font-weight: 600; margin-top: 0.5rem; margin-bottom: 0.25rem; }
+.prose-job ul { list-style: disc; padding-left: 1.25rem; margin-bottom: 0.5rem; }
+.prose-job ol { list-style: decimal; padding-left: 1.25rem; margin-bottom: 0.5rem; }
+.prose-job li { margin-bottom: 0.2rem; }
+.prose-job li > p { margin-bottom: 0; }
+.prose-job blockquote { border-left: 3px solid var(--hairline); padding-left: 0.75rem; color: var(--ink-soft); margin-bottom: 0.5rem; }
+.prose-job strong { font-weight: 600; }
+.prose-job em { font-style: italic; }
+.prose-job s { text-decoration: line-through; }
+.prose-job code { background: var(--kraft); border-radius: 3px; padding: 0.1em 0.35em; font-size: 0.85em; font-family: var(--font-mono); }
+
+/*
+ * Dark mode , soft near-black, white-ink actions, lime unchanged (it glows).
+ * Complete-enough for the shell + overview; per-screen QA lands in a later pass.
+ */
+.dark {
+  color-scheme: dark;
+
+  /* Surfaces: paper → deep charcoal, snow → elevated charcoal (DESIGN.md).
+     Chartreuse keeps its value , it glows correctly on charcoal. */
+  --warm-paper: #161614;
+  --pure-snow: #1d1d1b;
+  --soft-kraft: #262624;
+  --row-wash: #232321;
+  --sage-wash: #263114;
+  --card-inset: #232321;
+  --lime-wash: #1f2812;
+  --lime-glow: #1c2410;
+
+  --near-ink: #f2f2f0;
+  --soft-ink: #9c9c98;
+  --quiet-mist: #74746f;
+
+  --hairline-c: #2c2c2a;
+  --mist-border: #323230;
+
+  --chartreuse-signal: #b8f04a;
+  --chartreuse-ink: #23300a;
+  --sage-ink-c: #cdef8a;
+
+  --status-quiet: #24303a;
+  --status-quiet-ink: #a9bcc9;
+  --tag-solid: #f2f2f0;
+
+  --warning-clay: #e8964b;
+  --danger-rust: #e0715a;
+  --success-olive: #84cc16;
+
+  /* Legacy aliases , same retirement as light. */
+  --paper: var(--warm-paper);
+  --paper-raised: var(--pure-snow);
+  --kraft: var(--soft-kraft);
+  --ink: var(--near-ink);
+  --ink-soft: var(--soft-ink);
+  --pine: var(--near-ink);
+  --pine-strong: #ffffff;
+  --sage: var(--sage-wash);
+  --sage-ink: var(--sage-ink-c);
+  --lime: var(--chartreuse-signal);
+  --lime-ink: var(--chartreuse-ink);
+  --clay: var(--warning-clay);
+  --slate-info: var(--status-quiet-ink);
+  --rust: var(--danger-rust);
+  --hairline: var(--hairline-c);
+
+  --background: var(--warm-paper);
+  --foreground: var(--near-ink);
+  --card: var(--pure-snow);
+  --card-foreground: var(--near-ink);
+  --popover: var(--pure-snow);
+  --popover-foreground: var(--near-ink);
+  /* Inverted ink pill: light fill, dark label , still ink action, not olive. */
+  --primary: var(--near-ink);
+  --primary-foreground: #171717;
+  --secondary: var(--soft-kraft);
+  --secondary-foreground: #ececea;
+  --muted: var(--soft-kraft);
+  --muted-foreground: var(--soft-ink);
+  --accent: var(--sage-wash);
+  --accent-foreground: var(--sage-ink-c);
+  --destructive: var(--danger-rust);
+  --destructive-foreground: #1a0f0c;
+  --success: var(--success-olive);
+  --success-foreground: #14190a;
+  --warning: var(--warning-clay);
+  --info: var(--status-quiet-ink);
+  --border: var(--hairline-c);
+  --input: var(--mist-border);
+  --ring: var(--near-ink);
+
+  --chart-1: #d8e8a8;
+  --chart-2: #8fcf2a;
+  --chart-3: var(--status-quiet-ink);
+  --chart-4: var(--warning-clay);
+  --chart-5: var(--danger-rust);
+
+  --sidebar: var(--warm-paper);
+  --sidebar-foreground: #ececea;
+  --sidebar-primary: var(--near-ink);
+  --sidebar-primary-foreground: #171717;
+  --sidebar-accent: var(--row-wash);
+  --sidebar-accent-foreground: var(--near-ink);
+  --sidebar-border: var(--hairline-c);
+  --sidebar-ring: var(--near-ink);
+}
+
+/* ── Sidebar fluid collapse , premium bezier + text animation ── */
+
+/* Sidebar container + gap: smooth width transition */
+[data-slot="sidebar-gap"],
+[data-slot="sidebar-container"] {
+  transition-duration: 380ms !important;
+  transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+
+/* Sidebar group label: sync fade */
+[data-slot="sidebar-group-label"] {
+  transition-duration: 300ms !important;
+  transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+
+[data-collapsible="icon"] [data-slot="sidebar-group-label"][data-dash] {
+  opacity: 1 !important;
+  margin-top: 0;
+}
+
+/* Text inside sidebar buttons: fade + slide when collapsing/expanding */
+[data-slot="sidebar-menu-button"] > span:last-child {
+  transition: opacity 280ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 320ms cubic-bezier(0.16, 1, 0.3, 1),
+    max-width 320ms cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+
+[data-collapsible="icon"] [data-slot="sidebar-menu-button"] > span:last-child {
+  opacity: 0;
+  transform: translateX(-6px);
+  max-width: 0;
+}
+
+[data-collapsible=""] [data-slot="sidebar-menu-button"] > span:last-child {
+  transition-delay: 60ms;
+}
+
+/* Sidebar badge (inbox count): fade on collapse */
+[data-slot="sidebar-menu-badge"] {
+  transition: opacity 200ms cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+
+[data-collapsible="icon"] [data-slot="sidebar-menu-badge"] {
+  opacity: 0;
+}
+
+/* Disable animate-in during public job board tab switching to keep it instant */
+html[data-tab-switch="true"] .animate-in {
+  animation: none !important;
+}
+
+/* Spotlight command palette: staggered result/skeleton row entrance */
+@keyframes spotlight-item-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.spotlight-item-enter {
+  animation: spotlight-item-in 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spotlight-item-enter {
+    animation: none !important;
+  }
+}
+
+/* ── Career page (scoped: everything below is keyed on .career-* / [data-career-root]) ── */
+
+/* Marquee (gallery + testimonials). Two identical halves, translate 0 → -50%.
+   Pauses on hover, keyboard focus, and via the on-page pause button
+   ([data-paused]). Reduced motion: no animation, a plain scrollable strip, and
+   the duplicate half is hidden. */
+@keyframes career-marquee {
+  from { transform: translateX(0); }
+  to   { transform: translateX(-50%); }
+}
+.career-marquee-slow   { animation: career-marquee 32s linear infinite; }
+.career-marquee-normal { animation: career-marquee 16s linear infinite; }
+.career-marquee:hover .career-marquee-track,
+.career-marquee:focus-within .career-marquee-track,
+.career-marquee[data-paused="true"] .career-marquee-track {
+  animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
+  .career-marquee-slow,
+  .career-marquee-normal { animation: none; }
+  .career-marquee-viewport { overflow-x: auto; -webkit-mask-image: none; mask-image: none; }
+  .career-marquee-clone { display: none; }
+}
+
+/* Keyboard focus ring for every interactive element on a career page. Zero
+   specificity so a component can still override it. */
+[data-career-root] :where(a, button, input, select, textarea, summary, [tabindex="0"]):focus-visible {
+  outline: 2px solid var(--career-accent, currentColor);
+  outline-offset: 2px;
+}
+
+/* Rich text typography (replaces the Tailwind typography plugin, which is not
+   installed). :where() keeps specificity at zero, so .prose-job and any
+   explicit utility still win. Links use the contrast-checked --career-accent. */
+:where(.career-prose) { line-height: 1.7; overflow-wrap: anywhere; }
+:where(.career-prose) > :first-child { margin-top: 0; }
+:where(.career-prose) > :last-child { margin-bottom: 0; }
+:where(.career-prose) :where(p, ul, ol, blockquote, pre, figure, table, hr) { margin-block: 0 0.9em; }
+:where(.career-prose) :where(h1, h2, h3, h4) {
+  font-weight: 600; letter-spacing: -0.01em; line-height: 1.3; margin-block: 1.4em 0.5em;
+}
+:where(.career-prose) h1 { font-size: 1.5em; }
+:where(.career-prose) h2 { font-size: 1.3em; }
+:where(.career-prose) h3 { font-size: 1.15em; }
+:where(.career-prose) h4 { font-size: 1em; }
+:where(.career-prose) ul { list-style: disc; padding-left: 1.4em; }
+:where(.career-prose) ol { list-style: decimal; padding-left: 1.4em; }
+:where(.career-prose) li { margin-block: 0.25em; }
+:where(.career-prose) li > :where(p) { margin-block: 0; }
+:where(.career-prose) a {
+  color: var(--career-accent, currentColor);
+  text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px;
+}
+:where(.career-prose) a:hover { text-decoration-thickness: 2px; }
+:where(.career-prose) strong { font-weight: 600; }
+:where(.career-prose) em { font-style: italic; }
+:where(.career-prose) blockquote {
+  border-left: 3px solid var(--career-accent, currentColor);
+  padding-left: 1em; font-style: normal; color: var(--soft-ink, inherit);
+}
+:where(.career-prose) hr { border: 0; border-top: 1px solid var(--hairline-c, currentColor); }
+:where(.career-prose) :where(img, video, iframe) { max-width: 100%; height: auto; border-radius: 12px; }
+:where(.career-prose) iframe { width: 100%; aspect-ratio: 16 / 9; border: 0; }
+:where(.career-prose) :where(code) {
+  background: var(--card-inset, transparent); border-radius: 4px; padding: 0.1em 0.35em;
+  font-size: 0.875em; font-family: var(--font-mono);
+}
+:where(.career-prose) pre {
+  background: var(--card-inset, transparent); border-radius: 10px; padding: 0.85em 1em; overflow-x: auto;
+}
+:where(.career-prose) pre code { background: transparent; padding: 0; }
+:where(.career-prose) table { width: 100%; border-collapse: collapse; font-size: 0.95em; }
+:where(.career-prose) :where(th, td) { border-bottom: 1px solid var(--hairline-c, currentColor); padding: 0.5em 0.6em; text-align: left; }
+:where(.career-prose) th { font-weight: 600; }
+
+/* ── Candidate profile tab stagger-in ── */
+@keyframes tab-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-tab-in {
+  animation: tab-in 200ms cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-tab-in {
+    animation: none;
+    opacity: 1;
+  }
+}
+
+/* ── Empty state enter (components/ui/empty-state.tsx) ──
+   Opacity plus a 4px settle. The global guard below shortens it to 1ms. */
+@keyframes empty-state-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-empty-state {
+  animation: empty-state-in var(--motion-base) var(--ease-out) both;
+}
+
+/* Portal progress: each finished segment fills left-to-right on first paint,
+   one after another (delay set inline), so the bar reads as "how far". */
+@keyframes segment-fill {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+.animate-segment-fill {
+  transform-origin: left center;
+  animation: segment-fill var(--motion-slow) var(--ease-out) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-empty-state {
+    animation: none;
+  }
+}
+
+/* ── Global reduced-motion guard ──
+   Per-component guards stay where they exist. This catches everything else:
+   transitions and one-shot keyframes finish instantly, and smooth scrolling is
+   off. Progress spinners are the exception: a spinner that stops reads as a
+   hang, so it keeps turning at its normal speed. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-instant: 0ms;
+    --motion-fast: 0ms;
+    --motion-base: 0ms;
+    --motion-slow: 0ms;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .animate-spin,
+  .auth-spinner {
+    animation-duration: 1s !important;
+    animation-iteration-count: infinite !important;
+  }
+}
+
+/* App canvas with a soft lime wash behind the header (Deel's tinted band). */
+.shell-glow {
+  background-color: var(--warm-paper);
+  background-image: linear-gradient(to bottom, var(--lime-glow) 0px, var(--warm-paper) 300px);
+  background-repeat: no-repeat;
+}
+
+/* Radix scroll-lock pads <body> by the scrollbar width when a menu or dialog
+   opens. The html scrollbar gutter is already reserved (scrollbar-gutter:
+   stable), so that padding would push the whole page sideways. */
+html body[data-scroll-locked] {
+  --removed-body-scroll-bar-size: 0px !important;
+  margin-right: 0 !important;
+  padding-right: 0 !important;
+}
+
+/* iOS Safari zooms the whole page when a focused field is under 16px and never
+   zooms back out, which looks like a broken layout. Phones only: desktop keeps
+   its denser sizes. Unlayered on purpose so it wins over text-sm/text-xs. */
+@media (max-width: 767px) {
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"]),
+  select,
+  textarea {
+    font-size: max(16px, 1em);
+  }
+}

@@ -1,0 +1,117 @@
+# analysis
+ANALISIS-PROYECTO.md
+
+# dependencies
+node_modules
+
+# pnpm
+.pnpm-store
+
+# next.js
+.next
+out
+build
+
+# turbo
+.turbo
+
+# env
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# macOS
+.DS_Store
+
+# vscode
+.vscode
+
+# uploads
+uploads
+!apps/web/src/app/uploads/
+!apps/web/src/app/uploads/**/
+!apps/web/src/app/uploads/**/route.ts
+tmp
+*.zip
+
+# coverage
+coverage
+
+# typescript
+*.tsbuildinfo
+
+# docker
+postgres-data
+
+# drizzle
+drizzle/*.sqlite
+
+# internal things
+PROGRESO.md
+criticas.md
+criticas-v2.md
+listadedeseos.md
+planesafuturo-ignorar.md
+
+# screenshots / design references (kept on disk, not committed)
+/*.png
+
+# agent + dev tool scratch dirs
+.claude
+.codegraph
+.firecrawl
+graphify-out/
+.playwright-mcp
+.superpowers
+.antigravitycli
+.goose
+.kiro
+.agents
+.mcp.json
+skills-lock.json
+/skills/
+/referencias/
+# Shared agent instructions (AGENTS.md, CLAUDE.md) are tracked; personal ones are not.
+CLAUDE.local.md
+**/CLAUDE.local.md
+strix_runs/
+.qwen
+
+# local Git worktrees and generated CLI release output
+/.worktrees/
+/tooling/harly/dist/
+# figma debug dumps
+logs/
+public/images/figma-preview/
+.temptoken
+.env*.local
+
+
+# JetBrains IDE settings
+.idea/
+
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+*.p12
+*.bak
+*.log
+*.dump
+*.sqlite*
+*.db
+node_modules/
+.next/
+uploads/
+.vercel/
+catalogo-reparacion-privado/

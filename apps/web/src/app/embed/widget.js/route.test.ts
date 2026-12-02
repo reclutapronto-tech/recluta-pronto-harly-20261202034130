@@ -1,0 +1,71 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({
+  enforceRateLimit: vi.fn(),
+}));
+
+vi.mock("@/server/api/auth", () => ({
+  getRequestRateLimit: () => null,
+}));
+vi.mock("@/server/api/idempotency", () => ({
+  releaseIdempotencyReservation: vi.fn(async () => undefined),
+}));
+vi.mock("@/server/observability/metrics", () => ({
+  recordHttpError: vi.fn(),
+  recordHttpRequest: vi.fn(),
+}));
+vi.mock("@/lib/logger", () => ({
+  createLogger: () => ({ error: vi.fn(), warn: vi.fn(), info: vi.fn() }),
+}));
+vi.mock("@/server/api/ratelimit", () => ({
+  clientIp: () => "203.0.113.10",
+  enforceRateLimit: mocks.enforceRateLimit,
+  rateLimitResultFromError: () => null,
+}));
+
+import { GET } from "./route";
+
+describe("GET /embed/widget.js", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.enforceRateLimit.mockResolvedValue({
+      limit: 120,
+      remaining: 119,
+      resetAt: Date.now() + 60_000,
+    });
+  });
+
+  it("ships the legal-consent payload contract for the public application form", async () => {
+    const response = await GET(
+      new Request("https://harly.example/embed/widget.js?pk=pk_test"),
+    );
+    const script = await response.text();
+
+    expect(response.status).toBe(200);
+    expect(script).toContain("legalConfigured");
+    expect(script).toContain("consentText");
+    expect(script).toContain("consentGiven");
+    expect(script).toContain('consentInput.type = "checkbox"');
+  });
+
+  it("ships the hidden honeypot field and sends it with the payload", async () => {
+    const response = await GET(new Request("https://harly.example/embed/widget.js"));
+    const script = await response.text();
+
+    expect(script).toContain('hp.name = "_hp"');
+    expect(script).toContain("payload._hp = hp.value");
+    expect(() => new Function(script)).not.toThrow();
+  });
+
+  it("reads the documented data attributes and has no undefined free variables in boot", async () => {
+    const response = await GET(new Request("https://harly.example/embed/widget.js"));
+    const script = await response.text();
+
+    for (const attr of ["data-pk", "data-job", "data-theme", "data-accent", "data-department", "data-limit", "data-container"]) {
+      expect(script).toContain(`"${attr}"`);
+    }
+    // Regression: boot() once referenced an undeclared `workspace` and threw.
+    expect(script).not.toMatch(/\bworkspace\b\s*&&|!workspace/);
+    expect(() => new Function(script)).not.toThrow();
+  });
+});

@@ -1,0 +1,21 @@
+{
+  "name": "@harly/config",
+  "version": "0.1.0",
+  "private": true,
+  "exports": {
+    ".": "./src/index.ts",
+    "./email-locale": "./src/email-locale.ts"
+  },
+  "dependencies": {
+    "zod": "^4.6.6"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit --module NodeNext --moduleResolution NodeNext --target ES2022 --types node src/index.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^22",
+    "typescript": "^6.0.3",
+    "vitest": "4.1.11"
+  }
+}

@@ -1,0 +1,105 @@
+---
+title: "Jobs"
+description: "Create a job in Harly — define the role and location, build the pipeline and application form, assign a hiring team, and publish it to your career page."
+---
+
+A job holds everything about one open role: its description, hiring team,
+pipeline, application questions, and public posting. You manage jobs from
+**Jobs** in the sidebar.
+
+## Create a job
+
+<Steps>
+  <Step title="Start the job">
+    Open **Jobs** and select **New job**. Enter the title, department,
+    location, and employment type. Save early — a job starts as a draft and is
+    not public until you publish it.
+  </Step>
+  <Step title="Write the description">
+    Add the role summary, responsibilities, and requirements. This is the text
+    candidates read on the [career page](/product/career-page), so keep it
+    accurate and free of internal notes.
+  </Step>
+  <Step title="Choose the pipeline">
+    Assign the stages the applications will move through. A practical default is
+    `Applied`, `Screen`, `Interview`, `Offer`, and `Hired`, with a separate
+    rejected or withdrawn outcome. Set the stages with **Edit stages** (see
+    [Customize your pipeline](#customize-your-pipeline)).
+    A stage's outcome comes from its kind (hired, rejected, withdrawn, or
+    custom), not its name, so renaming a stage never changes what happens to
+    applications in it. A stage that already holds applications is archived
+    rather than deleted: its applications move to another stage with the same
+    outcome, and its history is kept.
+  </Step>
+  <Step title="Build the application form">
+    Decide which fields and screening questions candidates answer. Ask only for
+    what you need at the apply step; you can request documents later through
+    [document requests](/product/documents).
+  </Step>
+  <Step title="Assign the hiring team">
+    Add the hiring manager, recruiters, and interviewers. Access follows their
+    [role](/security/access-control): a member scoped to `assigned` jobs only
+    sees the requisitions they are on.
+  </Step>
+  <Step title="Publish">
+    Review the public preview, then publish. The job appears on your career page
+    and accepts applications immediately.
+  </Step>
+</Steps>
+
+## Customize your pipeline
+
+Select **Edit stages** on the pipeline page, or on the job itself, to change a
+job's stages. The editor lists the active stages in board order, with the
+outcomes (hired, rejected, withdrawn) below them.
+
+- **Add** a stage. It goes before the outcomes unless you choose another position.
+- **Rename**, **recolor**, or change a stage's **kind**. The kind decides what
+  happens to candidates in the stage; the name is only a label. A stage that
+  holds candidates cannot become an outcome or stop being one. Archive it and
+  merge its candidates into a stage of the same kind instead.
+- **Reorder** the active stages with the drag handle or the arrow buttons.
+  Outcomes stay last.
+- **Archive** a stage. If it holds candidates, choose where they move. Their
+  status does not change and their history is kept. Archived stages cannot be
+  restored from the editor.
+- **Delete** a stage only if no candidate has ever been in it. Otherwise, archive it.
+
+A job always keeps at least one active stage that is not an outcome, so new
+candidates have somewhere to enter. Editing stages requires the permission to
+edit jobs.
+
+## Job states
+
+| State | Meaning |
+| --- | --- |
+| Draft | Editable and private. Not listed publicly and not accepting applications. |
+| Open | Listed on the career page and accepting applications. |
+| Closed | No longer accepting applications; existing applications stay editable. |
+
+Closing a job does not reject its open applications. Decide each outcome on the
+[pipeline](/product/candidates-and-pipeline) so candidates receive the right
+communication.
+
+## Editing a published job
+
+You can edit a published job's description and team without unpublishing it.
+Changing the pipeline of a job that already has applications moves those
+applications onto the new stages — review the mapping before you save so no
+application lands in an unexpected place.
+
+<Tip>
+  Keep one accountable hiring manager per job. Scorecards, interview feedback,
+  and the final decision are easier to review when ownership is clear.
+</Tip>
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Candidates and pipeline" icon="users" href="/product/candidates-and-pipeline">
+    Work the applications your job collects.
+  </Card>
+  <Card title="Career page" icon="globe" href="/product/career-page">
+    Control how the job is presented publicly.
+  </Card>
+</CardGroup>

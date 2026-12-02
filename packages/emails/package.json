@@ -1,0 +1,29 @@
+{
+  "name": "@harly/emails",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "build": "tsc --noEmit",
+    "typecheck": "tsc --noEmit",
+    "test": "node --import tsx --test test/*.test.tsx"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@harly/config": "workspace:*",
+    "@react-email/components": "^1.0.12",
+    "next-intl": "4.14.9",
+    "nodemailer": "^10.1.4",
+    "react": "19.2.4",
+    "react-dom": "19.2.4",
+    "resend": "^6.12.3"
+  },
+  "devDependencies": {
+    "@react-email/render": "^2.0.8",
+    "@types/node": "^22",
+    "@types/nodemailer": "^7.0.2",
+    "@types/react": "^19",
+    "@types/react-dom": "^19"
+  }
+}

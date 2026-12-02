@@ -1,0 +1,124 @@
+---
+title: "Proxy modes"
+description: "Compare the built-in Caddy proxy, an external reverse proxy, and local-only mode for self-hosted Harly, and trust upstream proxies for correct client IPs."
+---
+
+The installer asks which proxy mode to use. The selected mode is stored in `harly.config.json`, and `doctor` validates only its expected services.
+
+## After reading this
+
+- You will know the three proxy modes and when to use each
+- You will know which ports each mode publishes
+- You will know how to point an existing reverse proxy at Harly
+
+## Available modes
+
+| Mode | `COMPOSE_PROFILES` | Publishes | Use when |
+| --- | --- | --- | --- |
+| `caddy` | `proxy` | 80/443 | You want Harly to manage TLS automatically |
+| `external` | (none) | `127.0.0.1:$HARLY_PORT` only | Nginx, Apache, or Traefik already owns 80/443 |
+| `local` | (none) | Same loopback port, `http://` URL, no TLS | Local development or an internal-only installation |
+
+Caddy is never started in `external` or `local` mode.
+
+## Using an external reverse proxy
+
+If another proxy already owns ports 80 and 443, keep it and select `external` mode during install. Forward the hostname to `127.0.0.1:3000`.
+
+Example Nginx server block:
+
+```nginx
+server {
+    listen 443 ssl;
+    server_name careers.example.com;
+    client_max_body_size 30m;
+
+    location / {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    # The MCP endpoint can answer with a server-sent event stream.
+    location /mcp {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_buffering off;
+        proxy_cache off;
+        gzip off;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-Peer 127.0.0.1;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
+```
+
+Your proxy must meet the same requirements as the bundled Caddy configuration:
+
+- Accept request bodies up to 30 MB. Document uploads can be up to 25 MB, and the extra room covers request overhead. In Nginx, set `client_max_body_size 30m;`.
+- Do not buffer or compress responses from `/mcp` and `/mcp/*`. The [MCP server](/developers/mcp) can stream server-sent events, and buffering delays or breaks them.
+
+Point your existing certificate management (Certbot, an ACME client, or a load balancer) at the same hostname; Harly does not manage TLS in this mode.
+
+<Note>
+  The Nginx block above is a standard reverse-proxy pattern, not a file shipped by Harly. Adapt it to your existing proxy configuration.
+</Note>
+
+### Set `HARLY_URL` to the public hostname
+
+Harly builds upload presign URLs, authenticated file URLs, OAuth callbacks, redirects, page metadata, outbound webhooks, and integration callbacks from `HARLY_URL`, not from the incoming request. Set it to the public origin that candidates and integrations reach:
+
+```dotenv
+HARLY_URL=https://careers.example.com
+```
+
+Never point `HARLY_URL` at the container's internal bind address. In production, Harly rejects `HARLY_URL` values that use `http://` or resolve to `localhost`, the IPv4 loopback range `127.0.0.0/8`, `::1`, `0.0.0.0`, or `::`, and refuses to start. See [`HARLY_URL` validation](/deployment/configuration#harly-url-validation) for the full list of rules.
+
+### Trust your reverse proxy for client IPs
+
+Harly reads the client IP from `X-Forwarded-For`, starting at the rightmost hop. Each proxy appends the address it received the request from, so the rightmost entries were written by your own infrastructure while anything further left can be forged by the client. Harly never trusts the leftmost value and ignores the `X-Forwarded-Peer` header, which earlier versions used and any client could send.
+
+If another proxy or load balancer of yours appears as an extra hop in `X-Forwarded-For` (for example a CDN in front of your reverse proxy), list its address in `TRUSTED_PROXY_IPS` in `.env`. Harly skips those hops from the right and uses the first address that is not listed:
+
+```dotenv
+# CDN edge or load balancer pool that shows up in X-Forwarded-For
+TRUSTED_PROXY_IPS=10.0.0.5,10.0.0.6
+```
+
+Workspace IP allowlists, per-IP rate limits, and audit log `ipAddress` fields all use this address. Your reverse proxy must append to `X-Forwarded-For` (Nginx `$proxy_add_x_forwarded_for`, as in the example above) and must be the only way to reach Harly; a deployment that is reachable directly can have the header forged by any client.
+
+Guidelines:
+
+- List only addresses that appear as hops in `X-Forwarded-For`; never list end-user addresses.
+- If several load balancers chain in front of Harly, list all of them, comma-separated.
+- Behind a CDN like Cloudflare in front of your own reverse proxy, list the CDN edge ranges' addresses here, or resolve the real client address in your proxy configuration.
+- Leave `TRUSTED_PROXY_IPS` unset in `caddy` mode. The bundled Caddy proxy adds exactly one forwarding hop, so the rightmost-hop default already resolves to the real client.
+- After changing the value, restart the app container so the new environment is picked up.
+
+## Troubleshooting
+
+### `doctor` reports the wrong services as unhealthy
+
+**Symptom:** `doctor` checks for Caddy even though you selected `external` mode.
+**Cause:** `harly.config.json` still records the previous mode.
+**Solution:** re-run the installer's management menu (`harly`) and confirm the proxy mode, or edit `harly.config.json` directly to match your actual topology.
+
+### 502 from the external proxy
+
+**Symptom:** the reverse proxy returns a 502 for every request.
+**Cause:** Harly is not listening on `127.0.0.1:$HARLY_PORT`, or the proxy is forwarding to the wrong port.
+**Solution:** confirm `docker compose ps` shows the app container healthy, then check `HARLY_PORT` in `.env` matches the proxy's upstream port.
+
+## Related pages
+
+<CardGroup cols={2}>
+  <Card title="Self-hosting overview" icon="server" href="/self-hosting/overview">
+    VPS requirements and DNS setup.
+  </Card>
+  <Card title="Operations" icon="wrench" href="/self-hosting/operations">
+    Health checks, the scheduler, backups, and upgrades.
+  </Card>
+</CardGroup>

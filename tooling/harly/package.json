@@ -1,0 +1,61 @@
+{
+  "name": "@harly/cli",
+  "version": "0.7.2",
+  "private": false,
+  "type": "module",
+  "description": "Official CLI for self-hosted Harly deployments.",
+  "license": "MIT",
+  "keywords": [
+    "harly",
+    "ats",
+    "applicant-tracking",
+    "recruiting",
+    "hiring",
+    "self-hosted",
+    "docker",
+    "docker-compose",
+    "caddy",
+    "devops"
+  ],
+  "homepage": "https://github.com/Vytral/harly#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Vytral/harly.git",
+    "directory": "tooling/harly"
+  },
+  "bugs": {
+    "url": "https://github.com/Vytral/harly/issues"
+  },
+  "engines": {
+    "node": ">=20.12.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": [
+    "bin",
+    "dist",
+    "README.md",
+    "CHANGELOG.md"
+  ],
+  "bin": {
+    "harly": "bin/harly.mjs"
+  },
+  "scripts": {
+    "build": "esbuild src/index.ts --bundle --packages=external --platform=node --format=esm --target=node20 --loader:.yaml=text --outfile=dist/index.js",
+    "typecheck": "tsc --noEmit --module NodeNext --moduleResolution NodeNext --target ES2022 --types node src/yaml.d.ts src/index.ts",
+    "test": "pnpm build && node scripts/sync-release-assets.mjs --check && node --test test/*.test.mjs",
+    "test:backup-restore": "pnpm build && ./test/backup-restore.destructive.sh",
+    "test:backup-restore:ci": "pnpm build && bash ./test/backup-restore.ci.sh",
+    "pack:check": "pnpm build && npm pack --dry-run"
+  },
+  "devDependencies": {
+    "@types/node": "^22",
+    "esbuild": "^0.28.2",
+    "typescript": "^6.0.3"
+  },
+  "dependencies": {
+    "@clack/prompts": "^1.7.0",
+    "picocolors": "^1.1.1"
+  }
+}

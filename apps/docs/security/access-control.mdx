@@ -1,0 +1,187 @@
+---
+title: "Access control and workspace security"
+description: "Design least-privilege roles, apply job scopes, enforce multi-factor authentication and IP allowlists, and review audit events for your Harly workspace."
+---
+
+Harly uses workspace-scoped RBAC. A role combines permissions with an optional
+job scope. Role permissions are enforced on the server; hiding a navigation item
+does not grant or revoke access by itself.
+
+<Frame caption="Workspace roles and permission scopes for least-privilege access.">
+  <img
+    src="/images/features/roles-and-permissions.webp"
+    alt="Harly settings showing workspace roles, members, and permission levels."
+  />
+</Frame>
+
+## Built-in roles
+
+| Role | What it can do |
+| --- | --- |
+| **Owner** | Unconditionally has every permission. The Owner role is locked and cannot be edited or deleted. |
+| **Admin** | Starts with every explicit permission, but an administrator can tune it. It is not the same as the locked Owner role. |
+| **Recruiter** | Create and publish jobs, manage, reject and export candidates, run interviews, make offers and record the candidate's answer, documents, and recruiting workflows. Cannot delete candidates or jobs. |
+| **Hiring manager** | Approve and edit jobs, view candidates, move applications, provide interview feedback, and read reports. Cannot reject, export, or see offers. |
+| **Coordinator** | Schedule and run interviews, manage tasks, and move candidates. No offers, rejecting, deleting or exporting. |
+| **Sourcer** | Add and edit candidates and the talent pool. Cannot move stages, reject, make offers or export. |
+| **Interviewer** | See candidates on the jobs they are assigned to and submit interview feedback. Limited to **Assigned jobs only** by default. |
+| **Viewer** | Read-only access to jobs, candidates, tasks, documents and reports. Holds no write permission. |
+
+Admins can assign any role below their own. A role can only assign roles with
+strictly fewer permissions and an equal or narrower job scope, so a Recruiter
+can hand out Coordinator, Sourcer, Interviewer or Viewer, but not Hiring
+manager. Built-in roles other than Owner can be tuned in **Settings → Members &
+roles**; a workspace that already had a custom role with one of the new keys
+(`coordinator`, `sourcer`, `interviewer`, `viewer`) keeps that role's saved
+permissions and scope.
+
+## Create a custom role
+
+Only members with the `roles:manage` permission can create or edit roles. The
+role editor is in **Settings → Members & roles → Roles → New role**. The
+`/settings/roles` path redirects to this page.
+
+<Steps>
+  <Step title="Name the role">
+    Enter a name between 2 and 40 characters, such as `Sourcer`. Harly creates
+    a slug-like role key from the name. A role key that collides with a
+    built-in key (`owner`, `admin`, `recruiter`, `hiring_manager`,
+    `coordinator`, `sourcer`, `interviewer`, or `viewer`) is
+    rejected.
+  </Step>
+  <Step title="Set the access scope">
+    Choose **All matching jobs** or **Assigned jobs only**. You can also enter
+    comma-separated department and region values, for example:
+
+    ```text
+    Departments: Engineering, Product
+    Regions: LATAM, EMEA
+    ```
+
+    Empty department and region fields mean no filter for that dimension.
+  </Step>
+  <Step title="Select permissions">
+    Select permissions from the Jobs, Candidates, Privacy, Collaboration,
+    Documents, Analytics, and Administration groups. Save the role when the
+    permission set and scope are complete.
+  </Step>
+</Steps>
+
+Harly applies a privilege ceiling: you cannot grant a role a permission you do
+not hold, or give it a broader job scope than your own. This prevents a scoped
+administrator from creating an escalation path.
+
+## Assign a role
+
+Open **Settings → Members & roles → Members**. Select a role in a member's
+**Role** dropdown, repeat any other changes, and choose **Save changes**. New
+invitations and direct member creation also include a **Role** selector; the
+Owner role is never available for invitations.
+
+Deleting a custom role moves its members to **Recruiter** inside the same
+transaction. Built-in roles cannot be deleted. Editing a built-in role stores a
+workspace-specific override; its display name stays fixed, and the Owner role
+remains locked.
+
+<Warning>
+  Review role creation, updates, and deletion in the audit log after every
+  organizational change. Deleting a custom role reassigns its members to
+  Recruiter.
+</Warning>
+
+## Permissions
+
+Permissions follow the pattern `resource:action`. The available permissions are:
+
+| Permission | What it controls |
+| --- | --- |
+| `jobs:create` `jobs:view` `jobs:edit` `jobs:delete` `jobs:publish` `jobs:approve` | Job lifecycle |
+| `candidates:view` `candidates:edit` `candidates:move` | View, edit and advance candidates |
+| `candidates:reject` | Reject or discard a candidate, one or in bulk, including moving them to a rejection stage |
+| `candidates:delete` | Move candidates to the trash, restore them and purge their data |
+| `candidates:export` | Download CSV exports that contain candidate personal data |
+| `hiring_team:manage` | Add or remove hiring team members for a job |
+| `collab:write` | Notes, scorecards, interview scheduling, and candidate messaging |
+| `interviews:manage` `interviews:feedback` | Schedule interviews and submit feedback |
+| `tasks:read` `tasks:write` | Task management |
+| `offers:manage` | Draft, edit and send offers |
+| `offers:approve` | Internal approval of an offer before it is sent |
+| `offers:decide` | Record the candidate's answer (accepted, declined) or withdraw an offer |
+| `templates:manage` | Email and offer templates |
+| `reports:read` | Pipeline and analytics reports |
+| `members:read` `members:invite` `members:edit` `members:remove` | Team management |
+| `invite_links:manage` | Invite-link lifecycle |
+| `settings:edit` | Workspace settings |
+| `integrations:manage` | Integration credentials and connections |
+| `roles:manage` | Role and permission management |
+| `security:manage` | MFA enforcement, SSO, and security settings |
+| `documents:read` `documents:manage` `documents:share` | Candidate documents |
+| `automations:manage` | Workflow automation rules |
+| `dsar:manage` | Review data subject requests, export consent records and the audit log |
+
+### Existing custom roles
+
+When `candidates:reject`, `offers:decide` and `candidates:export` were split out,
+a migration added them to every stored role that already held the permission
+they came from: `candidates:reject` to roles with `candidates:edit`,
+`offers:decide` to roles with `offers:manage` or `offers:approve`, and
+`candidates:export` to roles with `candidates:view`. Nothing was removed, so no
+role lost a capability. The last one keeps today's behaviour, where anyone who
+could view candidates could export them; remove **Export candidate data** from
+roles that should not. The built-in Hiring manager no longer exports by default.
+
+### Who can export sensitive records
+
+Exporting the consent report and the audit log requires `dsar:manage`, not
+`settings:edit` or a role name. Owners and admins hold `dsar:manage` by
+default. Recruiters also hold it by default, so they can review candidate
+requests and export these records. To keep exports away from a custom role,
+remove `dsar:manage` from it in **Settings → Members & roles → Roles**. To let
+a custom role export, add **Review privacy requests** to it there. A custom role
+keeps exactly the permissions stored on it, so one that could not export before
+still cannot until you grant `dsar:manage`.
+
+A role limited to certain jobs only exports consent records for candidates
+inside those jobs. The audit log is workspace-wide and is not filtered by job
+scope.
+
+## Job scopes
+
+Layer scopes on top of a role's permissions to restrict job-scoped resources:
+
+- **All matching jobs**: access every job that matches the department and region filters.
+- **Assigned jobs only**: access only jobs where the member is on the hiring team.
+- **Departments**: allow only matching job departments.
+- **Regions**: allow only matching job regions.
+
+Use **Assigned jobs only** for recruiters who should work only on their
+requisitions. Add department or region constraints for geographic or functional
+divisions. A job with no department or region does not match a non-empty filter.
+
+## MFA and session controls
+
+Owners can enforce MFA from **Settings → Security**. When MFA is enforced,
+members without a configured factor are blocked from the workspace until they
+enroll.
+
+Additional controls available in **Settings → Security** include passkeys,
+trusted email domains, IP allowlists, suspicious-session detection, and
+reauthentication windows for sensitive changes.
+
+<Note>
+  Self-hosted deployments behind an external reverse proxy must set
+  `TRUSTED_PROXY_IPS` for IP allowlists (and per-IP rate limits) to evaluate
+  the original client address instead of the proxy's address. See
+  [proxy modes](/self-hosting/proxy-modes#trust-your-reverse-proxy-for-client-ips).
+</Note>
+
+## Audit review
+
+Review security and administrative events periodically and after any incident.
+Export the audit log before deleting or anonymizing records that may be needed
+for an active investigation.
+
+<Note>
+  A candidate's deletion request is not a security incident. Handle it through
+  the [privacy workflow](/security/privacy), not the audit log.
+</Note>

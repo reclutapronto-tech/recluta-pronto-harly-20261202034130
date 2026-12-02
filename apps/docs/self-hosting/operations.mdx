@@ -1,0 +1,347 @@
+---
+title: "Health checks, scheduler, backups, and upgrades"
+sidebarTitle: "Operations"
+description: "Day-two operations for a self-hosted Harly installation — health checks, the background scheduler, encrypted backups, restore steps, and version upgrades."
+---
+
+## After reading this
+
+- You will know what each health endpoint checks
+- You will know how the scheduler's advisory locks prevent duplicate work
+- You will know how to back up, restore, and verify a restore actually works
+- You will know how to upgrade safely
+
+## Health and logging
+
+| Endpoint | Checks |
+| --- | --- |
+| `/api/health/live` | Process only |
+| `/api/health/ready` | PostgreSQL and the required migration, three-second deadline |
+| `/api/health` | Alias for readiness |
+
+All public probe responses expose only `status` and `version`. With PostgreSQL down, liveness stays `200` and readiness becomes `503`.
+
+Every service rotates Docker JSON logs (10 MB x 3 files by default). The Next.js runtime cache is pruned at startup and every six hours, retaining at most 512 MB and seven days by default. Tune these without editing Compose:
+
+```dotenv
+HARLY_LOG_MAX_SIZE=10m
+HARLY_LOG_MAX_FILES=3
+HARLY_CACHE_MAX_MB=512
+HARLY_CACHE_MAX_AGE_DAYS=7
+```
+
+## Scheduler and queue runbook
+
+The scheduler is a single, restartable worker. It runs the following jobs on
+fixed intervals using PostgreSQL advisory locks — a second scheduler container
+or restart receives `409 Already running` and skips rather than doing duplicate
+work:
+
+| Job | Interval |
+| --- | --- |
+| `domain-events` | 15 seconds (replays committed realtime events after a failed fast publish) |
+| `automations` | 10 seconds (drains workflow runs, retries, waits, and lease recovery) |
+| `email-outbox` | 1 minute |
+| `webhooks-dispatch` | 1 minute |
+| `esign-reconciliation` | 1 minute |
+| `esign-reminders` | 1 hour (at most one reminder per recipient per day) |
+| `interview-sync` | 1 minute |
+| `evaluation-jobs` | 1 minute |
+| `document-expiry` | 1 minute |
+| `retention-enforcement` | 1 minute |
+| `candidate-deletions` | 1 minute |
+| `candidate-reconciliation` | daily |
+| `mail-reconciliation` | 1 minute |
+| `scheduled-reports` | 1 minute |
+| `mailbox-sync` | 2 minutes |
+| `demo-reset` | 2 hours, only when `DEMO_MODE=true` |
+
+Queue rows left `processing` by a crash become eligible again after five minutes.
+Mail deliveries left `sending` beyond the reconciliation lease become
+`unknown`; they are never resent automatically because SMTP/IMAP may have
+accepted the message before the process lost its response. Investigate the
+provider outcome before resolving them.
+
+### Candidate email retries and attempts
+
+Every claim of an `email_outbox` row counts as one attempt, including claims
+that end in a crash or a stall:
+
+- A failed attempt is retried with a growing delay (1, 2, 3, then 4 minutes).
+- After five attempts the row ends `failed` with its last error. It is **not**
+  retried again automatically. It stays in **Settings → Email → Delivery log**,
+  where an operator can *Retry* it (one new attempt, now) or *Cancel* it.
+- A row whose worker stalls is reclaimed while attempts remain. If the fifth
+  attempt also stalls, the row ends `failed` with an explanatory error instead
+  of looping.
+- Once the provider has accepted an email, the row is recorded as accepted and
+  is never sent again, even if the local bookkeeping that follows fails. If the
+  success record keeps failing, the row is held as `failed` with its provider
+  message ID, so no automatic path or Delivery log action sends it again.
+- SMTP can accept a message and then stop responding. When that happens the
+  outcome is unknown. The row ends `failed` with a *Delivery outcome unknown*
+  note and is not retried automatically. Check the sent folder before retrying
+  it from the Delivery log.
+- SMTP waits are bounded: 10 seconds to connect, 10 seconds for the greeting,
+  and 20 seconds of socket inactivity.
+- *Retry* records the previous attempt count and error in the row's payload
+  (`operatorRetries`) before it starts a fresh attempt.
+
+The `email-outbox` job runs for at most 120 seconds: it starts no new row after
+that and hands unstarted rows back to the queue. The scheduler's timeout for the
+job is 150 seconds, so a normal run always finishes first. Failed runs record a
+short error message with no addresses or query parameters.
+
+### Cron run records
+
+`cron_runs` uses one vocabulary: `succeeded`, `failed`, or `skipped`. The app
+records the runs it executes, including the error text of failed runs. The
+scheduler records a fallback row only when the app recorded nothing for that
+run (for example a `409` skip or an unreachable app). A request that timed out
+is not recorded by the scheduler, because the app may still finish and record
+its own result. Rows older than 30 days are pruned by the scheduler every six
+hours. Metrics count each run once, and older `success` rows are reported as
+`succeeded`. Only `succeeded` runs count as a fresh success: a `skipped` tick
+means another run still holds the lock, so it does not refresh a job's
+last-success time in the doctor.
+
+### Candidate deletion jobs
+
+Deleting a candidate creates a durable, workspace-scoped purge job that the
+scheduler retries until it completes, is blocked, or is dead-lettered.
+
+```text
+pending -> processing -> completed
+                    \-> failed -> processing
+                    \-> blocked
+                    \-> dead_letter
+```
+
+- A stale `processing` lock is reclaimable after ten minutes. Failed jobs back
+  off exponentially and are dead-lettered after eight attempts.
+- The purge fails closed: if a storage object, interview provider event, or
+  e-signature submission cannot be removed, the candidate stays in the trash and
+  the job is retried. Already-removed remote resources count as success.
+- An active document legal hold blocks the purge before any database deletion.
+  A blocked DSAR request records the reason, the responsible operator, and a
+  30-day review deadline. Once the hold is released, retry the same request; no
+  duplicate job is created.
+- Blocked, failed, and dead-letter jobs can be replayed from the application
+  after the underlying hold, storage, database, or provider problem is fixed.
+  Replay resets the retry budget and stays auditable.
+- `candidate-reconciliation` is report-only by default: it lists soft-deleted
+  candidates with remaining relations and unreferenced storage keys. A request
+  with `{ "dryRun": false }` only queues purge jobs; the deletion worker does
+  the destructive work. Never delete rows or objects by hand.
+
+Prometheus exposes job counts by status (pending, processing, failed, blocked,
+dead letter, stale) as `harly_candidate_deletion_jobs`, and the bundled alert
+rules cover failures, legal holds, dead letters, and stale workers.
+
+### Email warnings in doctor output
+
+The doctor's `email` check reports counts of `failed`, overdue `pending`, and
+stuck `processing` outbox rows. It shows `WARNING` when failed rows exceed 10,
+overdue pending rows exceed 25, or any processing row is stuck. A warning does
+not fail the healthcheck: a bad candidate email should not restart or take the
+instance out of rotation. Review the Delivery log when it appears.
+
+The scheduler container's healthcheck runs its built-in doctor. It requires a recent successful-or-skipped record for **each** scheduled job, not merely a running container. The configured value is the minimum stale window; slower jobs also get a window of two scheduled intervals so daily reconciliation jobs are not falsely reported as stale:
+
+```dotenv
+HARLY_SCHEDULER_STALE_AFTER_SECONDS=300
+```
+
+Change this only when the instance is intentionally suspended for longer than five minutes.
+
+After a deployment, a restart, or an alert, run these from the installation directory:
+
+```bash
+harly doctor
+docker compose ps
+docker compose logs --tail=100 scheduler
+docker compose exec -T scheduler node /app/runtime.mjs doctor --strict
+```
+
+The last command reports freshness per job plus email and webhook queue counts. `--strict` makes a stale job or a stuck queue exit non-zero; without it (as the container healthcheck runs it) only readiness, the database, migrations and the scheduler heartbeat do.
+
+<Warning>
+  Do not manually invoke cron URLs or put `CRON_SECRET` in a URL. If a job is stale, first confirm app readiness, then restart only the scheduler with `docker compose restart scheduler`.
+</Warning>
+
+If queue counts grow while scheduler runs are fresh, fix the corresponding SMTP, webhook destination, or mailbox credentials; retries remain durable in PostgreSQL. Alert on an unhealthy scheduler, a stale job, and disk usage or backup failures — not merely on a non-zero queue count.
+
+Uploads and PostgreSQL data are never pruned automatically. Monitor them with `docker system df -v` and keep encrypted backups outside the VPS.
+
+The image exposes `serve`, `migrate`, `scheduler`, and `doctor`. Runtime migrations use committed SQL through `drizzle-orm`; Drizzle Kit and the TypeScript toolchain are build-time only.
+
+## Backup, restore, and upgrade
+
+```bash
+# Works everywhere: a private local rollback point (mode 0600).
+harly backup
+harly update
+harly restore backups/harly-2026-...tar.gz --force
+
+# Optional advanced encryption for a portable backup.
+AGE_RECIPIENT=age1... harly backup --encrypt
+AGE_IDENTITY=/secure/key.txt harly restore backup.tar.gz.age --force
+```
+
+Backup stops app and scheduler, keeps PostgreSQL running, creates a `pg_dump -Fc`, includes local uploads and config, and checksums every included file before it can succeed. By default it creates a local rollback archive readable only by the deployment owner — this is convenient for a failed update, not a replacement for off-host disaster recovery.
+
+Restore verifies every archived file checksum, creates a safety backup before changing data, stops the app, scheduler, and migration services to avoid a database race, restores PostgreSQL and local uploads, then requires readiness to succeed. A failed restore keeps the safety archive under `backups/`.
+
+<Note>
+  S3 objects are not embedded in the archive. Use bucket versioning and an off-provider backup policy alongside `harly backup`.
+</Note>
+
+Upgrades take a backup first, run the single migrator, wait for readiness, and finish with `doctor`. Migrations are forward-only — restore the full backup when a release does not declare schema-compatible image rollback.
+
+For managed platforms, use their managed PostgreSQL backups and snapshots together with S3 bucket encryption and versioning; they do not require installing `age`.
+
+### Verify your backups actually restore
+
+A backup you have never restored is a guess. Prove recovery end-to-end against a **throwaway** installation with the destructive harness:
+
+```bash
+HARLY_DESTRUCTIVE_OK=1 \
+  tooling/harly/test/backup-restore.destructive.sh /path/to/installation
+```
+
+It seeds known rows and an uploaded object, backs them up, drops the entire database schema and deletes the upload, restores from the archive, and fails loudly unless row counts, a content checksum, the owner and user count, and the upload's SHA-256 all come back identical.
+
+<Warning>
+  This harness refuses to run without `HARLY_DESTRUCTIVE_OK=1` because it wipes the database it points at. Never aim it at production.
+</Warning>
+
+## Update from the app
+
+Workspace owners can update Harly from **Settings → Updates** instead of a terminal, and can let Harly install releases automatically outside working hours. Only owners see the page, and every action is checked on the server.
+
+The web container never pulls images or restarts itself, and the Docker socket is never mounted into it. The app only records a request; a small **host updater** that runs on your server next to `compose.yaml` carries it out.
+
+```text
+Settings → Updates   →  update request (database + audit log)
+                              ↑ poll every 60 s            ↓ progress and result
+                        harly updater run  (on the host, systemd service)
+                              └─ harly update: backup → pull pinned digest → migrate → restart → health check
+                                 on failure: restore the pre-update backup and the previous version
+```
+
+### Turn it on
+
+The updater ships in the CLI. On the server, as a user that can run `docker compose` (run the command with `sudo` to install the service directly):
+
+```bash
+npm install -g @harly/cli
+harly updater install-service /path/to/installation   # writes and starts a systemd unit
+harly updater status /path/to/installation
+```
+
+No extra configuration is needed. The updater reads `CRON_SECRET` from the installation's `.env` and derives its own token from it (an HMAC with a fixed context), so the cron secret itself is never sent and a leaked cron request cannot pose as the updater. It talks to the app on the loopback port that `compose.yaml` publishes, so the token never leaves the host.
+
+Without systemd, run `harly updater run` under any supervisor, or run `harly updater run --once` from cron every minute. `--url` overrides the app address and `--interval` the poll period (15 to 3600 seconds).
+
+Settings → Updates shows whether the updater has checked in. **Update now** stays disabled until it has.
+
+### What an update does
+
+1. The updater re-reads the stable release channel and refuses any version that is not the one the channel names, so a request can never make it install an arbitrary tag. The image is the digest pinned in `release-manifest.json`.
+2. It runs `harly update`: a rollback archive in `backups/`, the pinned image is pulled, the database is migrated, services are recreated, and health checks must pass. Harly is unavailable for a few minutes while the app restarts.
+3. If the update fails before anything changed, nothing is touched. If it fails afterwards, the updater puts the previous image pins back in `.env` and `harly.config.json`, restores the pre-update backup, and reports **Rolled back**. If even that fails, the page names the archive to restore by hand with `harly restore <archive> --force`.
+
+The page shows the running and latest stable versions, a link to the release notes, when the channel was last checked, and the outcome of recent updates with the updater's log.
+
+### Install automatically outside working hours
+
+Turn on **Install updates automatically outside working hours** and choose:
+
+- **Which releases**: patch only (`0.2.4` to `0.2.5`), or patch and minor (`0.2.4` to `0.3.0`). Major releases and pre-releases are never installed automatically.
+- **Window**: days, a start and end hour, and a time zone. The default is Monday to Friday, 02:00 to 05:00, in the workspace time zone. The end hour is exclusive and a window may cross midnight; a Friday 22:00 to 05:00 window includes Saturday morning.
+
+The check happens when the updater polls, so an update starts within a minute of the window opening. A version that failed or was rolled back is not retried automatically; an owner has to start it. Every request, outcome and settings change is written to the audit log.
+
+### Privacy and air-gapped hosts
+
+Checking for updates fetches the public `release-manifest.json` (and the release notes from GitHub) from the app server. Nothing about your installation is sent. Set `HARLY_RELEASE_MANIFEST_URL` to a mirror, or `HARLY_DISABLE_UPDATE_CHECK=true` to stop the app from contacting the release channel at all; `harly update` on the host keeps working.
+
+Both variables go in the installation's `.env`. New installations pass them to the app container; on an older `compose.yaml`, add `HARLY_RELEASE_MANIFEST_URL: ${HARLY_RELEASE_MANIFEST_URL:-}` and `HARLY_DISABLE_UPDATE_CHECK: ${HARLY_DISABLE_UPDATE_CHECK:-false}` to the shared `environment` block. The updater on the host reads `HARLY_RELEASE_MANIFEST_URL` from its own environment.
+
+### Troubleshooting
+
+- **"The server updater is not running"**: `harly updater status`, then `journalctl -u harly-updater -f`.
+- **The page says the update failed or the updater stopped reporting**: run `harly doctor`; the pre-update archive is in `backups/`.
+- **The request stays "Waiting for the updater"**: it is withdrawn after 24 hours, or cancel it from the page.
+
+## Development database
+
+Repository contributors use a separate development Compose file, not the production stack:
+
+```bash
+pnpm db:up
+pnpm db:migrate
+pnpm dev:web
+```
+
+It lives at `tooling/docker/compose.dev.yml`. Development needs Node 22+, pnpm, Docker, about 4 GB of available RAM, and 10 GB of free disk for a comfortable full-monorepo workflow. Turbopack's persistent filesystem cache is disabled to prevent multi-gigabyte `.next` growth. `pnpm clean` removes generated workspace caches without touching PostgreSQL volumes.
+
+### Seeding the demo workspace
+
+`pnpm db:seed:demo` replaces every workspace-scoped row of the target workspace
+with synthetic demo data. The CLI refuses to run until you name that workspace
+in the confirmation, so an accidental run cannot wipe real hiring data:
+
+```bash
+SEED_CONFIRM_WIPE=<workspace-slug> pnpm db:seed:demo
+```
+
+`--confirm-wipe=<workspace-slug>` works too. The slug must match exactly. The guard
+counts every row in a workspace-scoped table except configuration (settings,
+custom roles, document access roles and pipeline stage definitions) and the
+checklist and sample-data bookkeeping rows. A workspace with more than 25 such
+records must also be pinned with `DEMO_WORKSPACE_ID`. Never run this
+against a production database that holds real candidates.
+
+With `DEMO_MODE=true`, the scheduled demo reset also requires `DEMO_WORKSPACE_ID`.
+Without it the reset refuses to run and deletes nothing. The reset never wipes a
+per-visitor sandbox; those expire on their own.
+
+## Database extensions
+
+### Workspace search and the `pg_trgm` extension
+
+Workspace search uses trigram indexes when PostgreSQL has the `pg_trgm`
+extension. The migration that creates them tries to install the extension and
+never fails the upgrade if it cannot: managed PostgreSQL plans sometimes refuse
+`CREATE EXTENSION`. Without the extension search still works, but name, email
+and title lookups scan the tables.
+
+Install `pg_trgm` before you upgrade, with a role that may create extensions, or
+ask your provider to enable it. The migration only runs once, so if the
+extension is added later the trigram indexes are not created retroactively.
+
+## Troubleshooting
+
+### Scheduler doctor reports a stale job
+
+**Symptom:** `docker compose exec -T scheduler node /app/runtime.mjs doctor --strict` shows a job past its staleness window.
+**Cause:** the scheduler container restarted, hung, or the instance was suspended longer than `HARLY_SCHEDULER_STALE_AFTER_SECONDS`.
+**Solution:** confirm app readiness first, then `docker compose restart scheduler`. Do not invoke cron routes manually.
+
+### Restore fails checksum verification
+
+**Symptom:** `harly restore` exits before touching data.
+**Cause:** the archive is corrupted or was modified after the backup ran.
+**Solution:** use a different backup archive. The safety backup created before the attempted restore is preserved under `backups/`.
+
+## Related pages
+
+<CardGroup cols={2}>
+  <Card title="Self-hosting overview" icon="server" href="/self-hosting/overview">
+    VPS requirements and DNS setup.
+  </Card>
+  <Card title="Proxy modes" icon="route" href="/self-hosting/proxy-modes">
+    Choose Caddy, an external reverse proxy, or local-only.
+  </Card>
+</CardGroup>

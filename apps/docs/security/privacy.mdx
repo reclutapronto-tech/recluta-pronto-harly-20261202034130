@@ -1,0 +1,235 @@
+---
+title: "Privacy and data retention"
+description: "Configure candidate data retention, respond to data-subject access and deletion requests, manage consent records, and operate Harly's AI features responsibly."
+---
+
+Harly stores candidate data on your infrastructure. You control retention
+periods, deletion, and AI provider access. This page covers the operational
+steps, not legal advice.
+
+## Retention settings
+
+Set retention periods before you start collecting candidate data. Once a
+retention period expires, the scheduler's `retention-enforcement` job marks the
+affected records for deletion.
+
+<Steps>
+  <Step title="Open retention settings">
+    Go to **Settings → Legal → Retention**.
+  </Step>
+  <Step title="Set periods for each purpose">
+    Configure a retention period for each data category:
+
+    | Category | Recommended starting point |
+    | --- | --- |
+    | Active candidates (hired) | Duration of employment + local legal minimum |
+    | Active candidates (rejected) | 6–12 months (check local law) |
+    | Talent pool entries | 12–24 months with renewal consent |
+    | Application files (CVs, cover letters) | Match the application period |
+
+    These are starting points. Your legal or HR team must confirm the correct
+    periods for your jurisdiction and sector.
+  </Step>
+  <Step title="Test with a sample record">
+    After setting periods, find an old test candidate, manually set their record
+    to expired, and confirm the retention job removes it in the next scheduler
+    cycle (runs every minute).
+  </Step>
+</Steps>
+
+## Data-subject requests (DSARs)
+
+Candidates have the right to request a copy of their data or request deletion.
+The [candidate portal](/product/candidate-portal) surfaces both controls to
+candidates directly.
+
+When a request comes in:
+
+<Steps>
+  <Step title="Verify identity">
+    Confirm the requester is the data subject. Do not process a deletion request
+    without identity verification: deleting the wrong record has no undo.
+  </Step>
+  <Step title="Check for legal holds">
+    Check whether any legal hold, ongoing litigation, or regulatory obligation
+    prevents immediate deletion. If so, document the hold and communicate the
+    delay to the requester with a reason.
+  </Step>
+  <Step title="Export or delete">
+    **Export:** From the candidate record, use **Export data**. Send the export
+    to the requester through a secure channel, not unencrypted email.
+
+    **Delete:** From the candidate record, use **Delete candidate**. This
+    removes the record, applications, files, and personal data. It cannot be
+    undone. Confirm the candidate has no active legal hold before proceeding.
+  </Step>
+  <Step title="Record the outcome">
+    Log the request, the action taken, the date, and the member who processed
+    it in your DSAR register. Harly's audit log captures the deletion event, but
+    maintain your own register for regulatory response.
+  </Step>
+</Steps>
+
+<Warning>
+  Deletion is permanent. It removes the candidate record, all applications,
+  documents, and interview records linked to that candidate. Export a copy
+  first if you need a record for legal or audit purposes.
+</Warning>
+
+## Consent records
+
+Harly tracks consent with timestamps and withdrawal events. Consent records are
+available in **Settings → Legal** and through the API (`activity:read` scope).
+The consent report export (`GET /api/security/consent-report`, JSON or CSV)
+requires the `dsar:manage` permission and covers only candidates inside the
+caller's job scope.
+
+| Record | What it captures |
+| --- | --- |
+| Consent granted | Timestamp, version of the notice accepted, IP address |
+| Consent withdrawn | Timestamp and member who processed the withdrawal |
+| Portal export request | Timestamp and requestor |
+| Portal deletion request | Timestamp, requestor, and outcome |
+
+Do not rely solely on Harly's consent records. Maintain your own canonical
+register if your regulatory context requires one.
+
+## AI features and data
+
+## Automatic candidate evaluation without AI
+
+Workspaces without an AI provider can use the governed `rules-v2` evaluator.
+It only evaluates criteria explicitly configured in a published job rubric; it
+does not infer requirements from arbitrary job-description text. Each criterion
+stores its status (`met`, `not_met`, or `unknown`), evidence source, evidence
+coverage, confidence, rubric version, and reproducibility hashes.
+
+An `unknown` result is not a rejection. Low coverage, low confidence, or a
+missing required criterion marks the evaluation for human review. Automated
+workflow conditions cannot reject an applicant from this result.
+
+When a candidate is deleted or anonymized, evaluations, criterion evidence,
+embeddings, and queued evaluation jobs are removed with the candidate. Configure
+retention and legal holds before enabling automatic processing.
+
+When AI features are enabled, some candidate data is sent to your configured
+provider. The [AI features page](/product/ai-features#what-leaves-your-server)
+lists what each feature sends and what the candidate anonymization setting
+changes. Before enabling:
+
+<Steps>
+  <Step title="Choose a provider with a DPA">
+    Confirm your AI provider has a data processing agreement that covers your
+    jurisdiction and sector. Store a copy.
+  </Step>
+  <Step title="Document each feature">
+    For each enabled AI feature, document: purpose, provider, model, what data
+    is sent, who reviews the output, and what the human override path is.
+
+    | Feature | Sends candidate identity to the provider? |
+    | --- | --- |
+    | Candidate scoring and semantic matching | Yes, unless candidate anonymization is on. With it on, the name, location and contact details are removed |
+    | Email drafts, mailbox assistance, duplicate detection | Yes when anonymization is off. Paused when it is on |
+    | Scorecard comment refinement | The comment text, which can name the candidate. Paused when anonymization is on |
+    | Interview brief | Yes. Not yet covered by anonymization |
+    | Chat assistant | Yes, through the conversation. Tool results are redacted when anonymization is on; names typed into the conversation are still sent |
+  </Step>
+  <Step title="Notify candidates">
+    If your jurisdiction or sector requires it, disclose AI use in your candidate
+    privacy notice before collecting applications.
+  </Step>
+  <Step title="Review the usage log">
+    Open **Settings → AI → Usage** periodically to confirm only expected data
+    is being sent and no unexpected features are active.
+  </Step>
+</Steps>
+
+<Info>
+  AI output is advisory. Every hiring decision must have a documented human
+  reviewer. Never auto-advance, auto-reject, or send a message based on an AI
+  suggestion without human review.
+</Info>
+
+## Candidate avatars and Gravatar
+
+Gravatar is off by default. When a candidate has no uploaded photo, Harly
+shows initials. A workspace owner or admin can turn on **Settings → Gravatar
+profile pictures** to show pictures from [Gravatar](https://gravatar.com)
+instead. When it is on, Harly sends a SHA-256 hash of each candidate's email
+address to `www.gravatar.com`. The image request is made by the viewer's
+browser, so Gravatar also receives that browser's IP address. While the setting
+is off, no email hash is sent to Gravatar and the page does not connect to
+Gravatar. Turning it on applies only from that point. Workspaces that existed
+before this setting was added start with it off. Upload a photo to replace
+any avatar.
+
+## Search recents in the browser
+
+The search palette (⌘K) remembers the last eight results you opened, so you can
+reopen them quickly. Each entry stores only what is needed to reopen it: the
+result type, its id, its display name, and the in-app link. It does not store
+contact details, headlines, or stage names. Recents are kept in the browser's
+local storage, separately for each user and workspace on that browser.
+
+- An entry is dropped 30 days after you last opened it. The palette removes
+  expired entries when it next opens.
+- Entries are removed when you sign out from the account menu, for every user
+  and workspace on that browser.
+- Entries are also dropped when you no longer have access to that type of
+  result, or when the record is no longer visible to you.
+- Clearing site data in your browser removes them at any time.
+- When the app starts, recents that belong to another user are removed, and so
+  are recents saved by earlier versions of Harly. This covers a session that
+  ended without signing out, such as an expired or revoked session.
+
+Recents stay in your browser. To show them, the palette sends the ids of your
+recent results to the server, which checks that you can still see each one and
+returns only those. Recents are not stored on the server.
+
+## Compliance checklist
+
+Harly provides controls; the organization operating a workspace remains
+responsible for its own legal assessment, notices, contracts, and notifications.
+This is an operational checklist, not legal advice.
+
+- **Before collecting data:** identify the controller, DPO (if any), and a
+  contact for data-subject requests. Publish the Privacy Policy, Candidate
+  Privacy Notice, Cookie Policy, Terms, and AI Transparency Notice, and record a
+  lawful basis and retention period per purpose. A generic consent checkbox is
+  not a substitute. Sign a data-processing agreement with every processor.
+- **Record of processing (ROPA):** one entry per purpose covering roles,
+  purpose, people and data, lawful basis, recipients, retention, security
+  controls, and international transfers. Review it when adding an integration,
+  analytics tool, AI provider, candidate source, or automated assessment.
+- **DPIA and AI assessment:** run a DPIA before enabling high-risk processing.
+  For each AI feature document its purpose, provider and model, data supplied,
+  whether it ranks or profiles candidates, risks and mitigations, a trained
+  human reviewer who can override it, and test and monitoring results. Candidate
+  scoring is logged as advisory AI activity and must never be the sole basis for
+  a hiring decision.
+- **Subprocessor register:** keep a current list with service, data categories,
+  location, transfer mechanism, DPA link, and last review date. Adding
+  Turnstile, analytics, email, storage, or an AI provider needs an entry.
+- **DSAR evidence:** keep a separate request register (date, identity check,
+  right, decision, responder, due date, outcome). Database history can be
+  removed by a candidate's cascaded deletion, so it is not sufficient evidence.
+- **Incidents:** contain and preserve logs, assess affected data and people,
+  record the assessment even when notification is not required, notify the
+  authority without undue delay (within 72 hours under GDPR) when rights are
+  at risk, then review the root cause and update notices, DPIA, and ROPA.
+
+## Audit log
+
+Every access, mutation, export, and deletion is captured with the acting member,
+timestamp, and affected resource. The audit log is available in
+**Settings → Security → Audit log**.
+
+Export the audit log before deleting records that may be needed for an active
+investigation or regulatory response. Exporting requires the `dsar:manage`
+permission; see [access control](/security/access-control#who-can-export-sensitive-records).
+
+| Severity | Examples |
+| --- | --- |
+| `info` | Candidate viewed, stage changed |
+| `warning` | Failed sign-in attempt, export |
+| `critical` | Candidate deleted, SSO provider added or removed, SCIM token created |

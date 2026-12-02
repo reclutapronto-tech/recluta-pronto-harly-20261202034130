@@ -1,0 +1,135 @@
+---
+title: "Managed cloud deployments"
+description: "Deploy Harly on Render, DigitalOcean, Railway, or Fly.io with a managed Postgres database, durable object storage, and a background scheduler."
+---
+
+Harly needs a persistent web process, PostgreSQL, durable file storage, and a
+separate scheduler worker. Vercel-only deployments are not supported because
+serverless functions cannot provide the scheduler lifecycle Harly requires.
+
+## Choose a platform
+
+| Platform | Best for | Database | Upload storage | Deployment path |
+| --- | --- | --- | --- | --- |
+| Render | Blueprint-based setup | Managed PostgreSQL | S3-compatible bucket | Deploy from `render.yaml` |
+| DigitalOcean | App Platform and managed infrastructure | Managed PostgreSQL | S3-compatible bucket | Deploy button (trial) or `doctl` |
+| Railway | Config-as-code for one service; CLI for the full stack | Railway PostgreSQL | S3-compatible bucket | `railway.toml` or `harly` |
+| Fly.io | Teams comfortable with Fly processes | Managed PostgreSQL | S3-compatible bucket | `harly`, then `fly deploy` |
+
+<Warning>
+  App Platform filesystems are ephemeral. Use S3, R2, or another S3-compatible
+  provider before accepting candidate resumes or attachments.
+</Warning>
+
+## Render
+
+1. Open the Render deploy link from the Harly repository.
+2. Create independent values for the runtime secrets.
+3. Paste the same shared runtime secrets into both the web and scheduler
+   services when Render asks for them.
+4. Confirm the database is production-grade and the image tag is pinned.
+5. Open `https://<your-app>.onrender.com/setup` and claim the owner with the
+   `HARLY_SETUP_SECRET` you saved before deployment.
+
+## DigitalOcean App Platform
+
+There are two ways to run Harly on App Platform.
+
+**Deploy to DigitalOcean button (trial).** The button reads
+`.do/deploy.template.yaml`. DigitalOcean's button only supports one service
+plus a development database, so this template runs migrations, the scheduler
+and the web server in a single `web` container, with a dev PostgreSQL
+database. Use it to try Harly, not for production data. Fill in every prompted
+variable before clicking **Deploy**; generate each secret with
+`openssl rand -base64 32`.
+
+**Production.** Deploy the full topology (web service, scheduler worker,
+pre-deploy `migrate` job, managed PostgreSQL) with `doctl`, from a spec that
+holds the real secret values. Either:
+
+- Run `harly deploy digitalocean prepare --save-env`. It writes
+  `harly-digitalocean/app.yaml` (and `harly-digitalocean/.env`), both mode
+  `0600` and both containing secrets. Without `--save-env`, every secret in the
+  spec, including `DATABASE_URL`, is the placeholder
+  `<set-in-provider-dashboard>`; replace each one before deploying.
+- Or copy `deploy/digitalocean/app.template.yaml` to `app.yaml` and replace
+  every `REPLACE_ME` value.
+
+Then create the app from that file (for the CLI path,
+`--spec harly-digitalocean/app.yaml`):
+
+```bash
+doctl apps create --spec app.yaml
+doctl apps update APP_ID --spec app.yaml
+```
+
+Keep the spec out of Git and delete it once the app exists, or store it
+somewhere secret.
+
+Keep the runtime on `linux/amd64` and configure S3 before the first upload.
+The `migrate` job must finish before the web and scheduler services receive
+traffic. The scheduler reaches the web service through
+`HARLY_INTERNAL_URL=${web.PRIVATE_URL}`; keep that variable if you rename the
+`web` component.
+
+## Railway
+
+Railway automatically reads `railway.toml` (or `railway.json`) from the source
+repository and applies its build/deploy settings to the current service
+deployment. Harly's file selects the root Dockerfile, starts the web role, and
+uses `/api/health/ready` for readiness. Railway config-as-code is intentionally
+service-scoped; it does not create the database, scheduler, or migration
+service. Use the CLI for a complete project:
+
+```bash
+harly deploy railway --non-interactive
+```
+
+Railway Templates are the native multi-service equivalent, but publishing one
+is a Railway-account operation. Once Harly has an official template, the
+template can be deployed with Railway's template workflow; until then the CLI
+API path is the reproducible full-stack path.
+
+## Fly.io
+
+Run the CLI from a secure workstation:
+
+```bash
+harly
+```
+
+For Fly.io, the CLI prepares `fly.toml`; run `fly deploy` after attaching a
+database and setting secrets. For Railway, the CLI creates separate web,
+scheduler, and migration roles through the API. Secrets are never written to a
+local file unless `--save-env` is explicitly supplied; that opt-in file is
+written with mode `0600` and a warning. Complete `/setup` only after readiness
+is green.
+
+## Setup secret handling
+
+`HARLY_SETUP_SECRET` claims the first owner at `/setup` (matching
+`HARLY_INITIAL_ADMIN_EMAIL`), so record it before you deploy:
+
+- **Render** only lets an account Admin view saved secrets later, and cannot
+  share one generated secret across services. Generate each value with
+  `openssl rand -base64 32` and paste the same value into both services.
+  Keep the image tag pinned so a redeploy does not silently change release.
+- **DigitalOcean** SECRET variables are write-only. The only recovery is to set
+  a new value and redeploy. A manual, placeholder-based copy of the spec lives in
+  `deploy/digitalocean/app.template.yaml`.
+- **Railway** and **Fly.io**: the CLI generates the secret and returns the
+  setup URL (Railway) or writes it to `harly-fly/.env` (Fly.io). Railway secrets
+  are saved locally only with `--save-env` (mode `0600`; keep it out of Git).
+  Fly.io terminates HTTPS, so do not add Caddy.
+
+## Production checklist
+
+<Check>Web and scheduler run as separate long-lived processes.</Check>
+<Check>PostgreSQL backups and point-in-time recovery are enabled.</Check>
+<Check>S3 bucket encryption and versioning are enabled.</Check>
+<Check>Secrets are stored in the platform secret manager.</Check>
+<Check>Readiness and scheduler health are monitored.</Check>
+<Check>A restore drill has completed against a throwaway installation.</Check>
+
+See [configuration](/deployment/configuration) and [backups](/operations/backups)
+before inviting a production team.

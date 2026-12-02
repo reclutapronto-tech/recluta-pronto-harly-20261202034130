@@ -1,0 +1,185 @@
+---
+title: "Candidates and pipeline"
+description: "Review candidate records, move applications through pipeline stages, collaborate with the hiring team, and reject or hire with a clear documented reason."
+---
+
+The **Candidates** view lists people and their applications; the **Pipeline**
+view shows one job's applications by stage. Both read from the same records, so
+a change in one is reflected in the other.
+
+<Frame caption="Candidate list and pipeline stages with synthetic demo data.">
+  <img
+    src="/images/features/candidates-pipeline.webp"
+    alt="Harly candidate list with filters, candidate profiles, and pipeline stages."
+  />
+</Frame>
+
+## The candidate record
+
+Open a candidate to see their profile, resume, application answers, tags,
+notes, interviews, documents, email thread, and a full activity timeline. Read
+this before you change a stage — the timeline shows who did what and when.
+
+- **Tags** group candidates across jobs (for example `referral` or `senior`).
+- **Notes** record a decision and the next owner. Prefer a note over a chat
+  message so the reasoning stays on the record.
+- **Activity** is append-only and feeds the audit trail.
+
+<Warning>
+  Candidate records are personal data. Do not export or forward resumes to
+  personal accounts. Use an [approved privacy workflow](/security/privacy) for
+  deletion and export.
+</Warning>
+
+## Move an application
+
+From the pipeline, drag an application to the next stage, or open it and choose
+a stage. Each move is recorded on the timeline and can trigger an
+[automation](/developers/automations) such as a notification or a task.
+
+Archiving a stage merges its applications into another stage with the same
+outcome, and its past moves stay in each candidate's timeline. No candidate's
+status changes because of an archive.
+
+<Steps>
+  <Step title="Work from the oldest actionable application">
+    Filter by owner, stage, department, or region. Avoid exporting to a personal
+    spreadsheet — the pipeline is the shared source of truth.
+  </Step>
+  <Step title="Record the decision">
+    Add a note explaining why the application advances or stops, and name the
+    next owner.
+  </Step>
+  <Step title="Advance, reject, or request more">
+    Move to the next stage, reject with a reason, or request a document or
+    scorecard before deciding.
+  </Step>
+</Steps>
+
+## Review queue
+
+The review queue lists the applications waiting on your review. Open it from
+the **Review queue** tab on **Candidates**
+(`/dashboard/candidates?queue=review`), from **Candidates to review** on the
+dashboard, or with the `g` `r` keyboard shortcut.
+
+An application is in your queue when it's active, sits in a screening or
+interview stage, and you haven't submitted a scorecard for it at its current
+stage. Scorecards from other teammates don't clear it from your queue. An
+interview-stage application with no interview scheduled yet isn't in the
+queue, because it needs scheduling first. The longest-waiting applications come
+first.
+
+When you open a candidate from the queue, the previous and next buttons (and
+the `j` and `k` shortcuts) walk the queue instead of the full directory. The
+pager follows whichever list you opened the candidate from, such as a filtered
+directory or a pipeline. In the review queue only, Harly auto-advances to the
+next candidate after you submit a scorecard or move the application. After the
+last item, Harly shows that the queue is cleared.
+
+## Customize your pipeline
+
+Stages belong to each job. Select **Edit stages** on the pipeline to add,
+rename, recolor, reorder, or archive them. Archiving a stage moves its
+candidates to another stage of the same kind, and their history stays. The full
+rules are in [Jobs](/product/jobs#customize-your-pipeline).
+
+## Reject and hire
+
+Every rejection records a reason so reporting and candidate communication stay
+consistent. Rejection is a per-application outcome. A candidate rejected for one
+role can still be active for another.
+
+Harly opens the same reject dialog from every reject entry point: the candidate
+record, bulk actions, and dropping a card on **Reject** on the pipeline board.
+In the dialog, you:
+
+1. Choose a **Reason**. This is required, and you can't confirm the rejection
+   without it.
+2. Optionally add an **Internal note** (up to 2,000 characters). Only your team
+   sees it.
+3. Decide whether to **Send rejection email**. When it's on, pick a
+   **Template**. The default is your workspace's active rejection template,
+   with Harly's built-in rejection email as the fallback. Select **Preview
+   email** to check the message first. For bulk rejections, Harly sends the
+   email individually to each candidate. When it's off, Harly doesn't email the
+   candidate about the decision.
+
+The reason appears on the application and in the activity timeline.
+
+### Rejection reasons
+
+Each workspace has its own reason catalog. It starts with seven defaults:
+
+- Not enough experience
+- Skills mismatch
+- Salary expectations
+- Location/visa
+- Position filled
+- Withdrew interest
+- Other
+
+Edit the catalog under **Settings** > **Rejection reasons**. You can add,
+rename, archive, and restore reasons. Harly keeps at least one reason active.
+Reasons are internal and never shown to candidates. Renaming a reason updates
+its label everywhere, while each timeline entry keeps the label used at the time.
+
+<Note>
+  Rejections from the [REST API](/developers/api-reference#reject-an-application)
+  and from Harly AI or [MCP](/developers/mcp) tools don't choose a reason. Harly
+  records **Other** for them and still sends the rejection email.
+</Note>
+
+Hiring an application marks the role filled for that candidate and closes the
+loop for the hiring team. Confirm any signed offer from the [document
+record](/product/offers-and-signatures) — not from an email or screenshot —
+before you mark a hire final.
+
+<Tip>
+  Keep irreversible actions — rejection, deletion, offer withdrawal — behind an
+  explicit human step, even when an automation prepares the rest.
+</Tip>
+
+## Bulk actions and search
+
+Select multiple applications to move or tag them together. Global search finds
+candidates by name, email, role, or location. Bulk moves still record one
+timeline entry per application, so history stays complete.
+
+<Frame caption="Global candidate search and navigation across the recruiting workspace.">
+  <img
+    src="/images/features/candidate-search.webp"
+    alt="Harly global search finding a synthetic candidate and navigation destinations."
+  />
+</Frame>
+
+## Talent pool
+
+Candidates you want to revisit later can be kept in the talent pool rather than
+left in a closed job. Add them with a tag and a note describing why, and respect
+the retention period recorded in your [privacy settings](/security/privacy).
+
+## Import candidates
+
+Owners and administrators can import candidates from a CSV file or a supported
+ATS from **Candidates → Import candidates**. Select the destination job before
+starting the import.
+
+For an ATS import, create the provider credential first, then choose the ATS,
+paste the credential, and select its import action. The credential is used for
+that import and is not saved by Harly. Profiles missing a first name, last name,
+or email are skipped. See the detailed guides for [JOIN.com](/integrations/join),
+[Greenhouse](/integrations/greenhouse), [Workable](/integrations/workable),
+[Ashby](/integrations/ashby), and [Lever](/integrations/lever) for provider
+permissions, field mapping, limits, and document limitations.
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Interviews and scheduling" icon="calendar" href="/product/interviews-and-scheduling">
+    Schedule the next conversation.
+  </Card>
+  <Card title="Inbox and email" icon="inbox" href="/product/inbox-and-email">
+    Message the candidate from the record.
+  </Card>
+</CardGroup>

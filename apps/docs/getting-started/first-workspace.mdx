@@ -1,0 +1,95 @@
+---
+title: "Create your first workspace"
+description: "Configure your first Harly workspace — invite the hiring team, assign roles, define the pipeline, publish the career page, and open a first job posting."
+---
+
+The first workspace is where you define who can recruit, what your hiring
+process looks like, and how candidates experience your company.
+
+## Before you begin
+
+- Complete [quickstart](/quickstart) and claim the owner account.
+- Have your recruiting team, departments, regions, and approval rules ready.
+- Decide whether candidates should use the portal and which public domain will
+  host your career page.
+
+<Steps>
+  <Step title="Create the workspace profile">
+    Open **Settings → Workspace** and set the organisation name, logo, locale,
+    timezone, and public origin. Use the same origin configured in `HARLY_URL`
+    for links sent in email.
+  </Step>
+  <Step title="Invite the recruiting team">
+    Open **Settings → Members** and invite each teammate with the narrowest
+    role they need. Owners can manage security and billing-level settings;
+    recruiters generally need candidate, application, job, and interview
+    permissions.
+
+    <Warning>
+      Do not share an owner account. Every action is attributed to a member so
+      audit records and access reviews remain useful.
+    </Warning>
+  </Step>
+  <Step title="Create pipeline stages">
+    Open **Settings → Pipelines**, create the stages that match your process,
+    and keep the order intentional. A practical starting point is `Applied`,
+    `Screen`, `Interview`, `Offer`, and `Hired`, with a separate rejected or
+    withdrawn outcome.
+  </Step>
+  <Step title="Create a job">
+    Add the title, department, location, employment type, description, and
+    hiring team. Publish only after the pipeline and application questions have
+    been reviewed.
+  </Step>
+  <Step title="Review the candidate experience">
+    Open the public career page in a private browser window. Submit a test
+    application using a test mailbox, confirm the acknowledgement email, and
+    verify that the application appears in the expected stage.
+  </Step>
+</Steps>
+
+## Your first hour
+
+After setup, the dashboard shows **Your first hour**. It walks through inviting a
+teammate, creating and publishing a job, getting candidates into the pipeline,
+connecting email and a calendar, and starting an automation. Each step is checked
+against your real records, so it only shows as done once the workspace actually
+has the data.
+
+To try the pipeline before real candidates arrive, choose **Load sample data** in
+the candidates step. Harly adds one draft job titled "Sample · Senior Product
+Engineer", eight candidates across the stages, a few notes and one interview. Sample
+candidates use reserved `.invalid` email addresses, so no message can reach them. The
+sample job is a draft, so it never appears on your careers page. While sample data
+exists, the dashboard shows a banner.
+
+**Remove sample data** deletes the records the sample created and leaves everything
+you have since done with them. A sample record is kept, and becomes an ordinary
+record, when you have turned it into real data: a sample candidate or job that an
+offer, interview, document request, tag, note or hiring-team member still refers to,
+a candidate whose email you changed to a real address, a job you published, or an
+application you moved onto a real job. A kept candidate that still has a sample
+address gets a retained `.invalid` address, so you can load the sample again.
+
+Owners and admins can hide the checklist from its footer. **Show setup checklist** in
+the account menu brings it back.
+
+## Recommended workspace checklist
+
+<Check>Owner account claimed and recovery method tested.</Check>
+<Check>At least two owners or a documented break-glass procedure.</Check>
+<Check>Members assigned least-privilege roles.</Check>
+<Check>Sender identity and reply routing tested.</Check>
+<Check>Candidate privacy notice and retention policy published.</Check>
+<Check>Backup and restore owner assigned before production traffic.</Check>
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Daily recruiting workflow" icon="list-checks" href="/getting-started/daily-workflow">
+    Move from application to hire with a repeatable operating rhythm.
+  </Card>
+  <Card title="Access control" icon="shield-check" href="/security/access-control">
+    Add contextual roles, MFA, SSO, and audit review.
+  </Card>
+</CardGroup>
