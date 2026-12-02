@@ -15,7 +15,7 @@ const nextConfig: NextConfig = {
   env: {
     NEXT_PUBLIC_HARLY_VERSION: harlyVersion ?? "",
   },
-  output: "standalone",
+  output: process.env.VERCEL === "1" ? undefined : "standalone",
   outputFileTracingRoot: path.join(process.cwd(), "../.."),
   outputFileTracingExcludes: {
     "/*": ["src/lib/ai/surfaces/*.ts"],
