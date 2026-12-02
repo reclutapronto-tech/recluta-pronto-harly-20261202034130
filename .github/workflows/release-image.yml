@@ -109,7 +109,7 @@ jobs:
       # architectures, so nothing installable appears half-built.
       - id: build
         name: Build and push this architecture by digest
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           platforms: ${{ matrix.platform }}
